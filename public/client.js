@@ -37,7 +37,7 @@ await report(49,'Проверка кэша ресурсов…');
 const resourceCache=await openResourceCache();
 await report(50,'Подготовка текстур…');
 await applyWorldMaterials(THREE,mats,profileName,renderer.capabilities.getMaxAnisotropy(),(done,total,name,hit)=>report(50+done/total*25,(hit?'Текстуры из кэша: ':'Генерация текстур: ')+done+' / '+total),resourceCache,readAssetRevision('material'));
-const zoneA=new THREE.Group(),zoneB=new THREE.Group(),zoneC=new THREE.Group();scene.add(zoneA,zoneB,zoneC);const staticMeshes=new Map([[zoneA,[]],[zoneB,[]],[zoneC,[]]]),ITEM_TYPES=['doll','mirror','candle','book'],raycastHits=[],aimCenter=new THREE.Vector2(0,0),boxGeometries=new Map(),cylinderGeometries=new Map(),bushGeometry=new THREE.IcosahedronGeometry(1,1),bushMaterials=[0x263a2e,0x304333,0x374435].map(color=>new THREE.MeshStandardMaterial({color,roughness:1})),cocoonWireMaterial=new THREE.MeshStandardMaterial({color:0x77766c,metalness:.7,roughness:.38});const keyboard=createKeyboard(),touchInput=createTouchInput();let touchBindings=null;let nextShadowRefresh=0,activeEnvironment=null;let gameState=null,myId=null,myRole='engineer',gameMode='solo',socket=null,locked=false,yaw=0,pitch=0,keys={},leftMouse=false,lastSend=0,aimInfo='';
+const zoneA=new THREE.Group(),zoneB=new THREE.Group(),zoneC=new THREE.Group();scene.add(zoneA,zoneB,zoneC);const staticMeshes=new Map([[zoneA,[]],[zoneB,[]],[zoneC,[]]]),zoneGroups={GROUND:zoneA,BASEMENT:zoneB,UPPER:zoneC},ITEM_TYPES=['doll','mirror','candle','book'],raycastHits=[],aimCenter=new THREE.Vector2(0,0),boxGeometries=new Map(),cylinderGeometries=new Map(),bushGeometry=new THREE.IcosahedronGeometry(1,1),bushMaterials=[0x263a2e,0x304333,0x374435].map(color=>new THREE.MeshStandardMaterial({color,roughness:1})),cocoonWireMaterial=new THREE.MeshStandardMaterial({color:0x77766c,metalness:.7,roughness:.38});const keyboard=createKeyboard(),touchInput=createTouchInput();let touchBindings=null;let nextShadowRefresh=0,activeEnvironment=null;let gameState=null,myId=null,myRole='engineer',gameMode='solo',socket=null,locked=false,yaw=0,pitch=0,keys={},leftMouse=false,lastSend=0,aimInfo='';
 const diagnosticsEnabled=renderOptions.get('debug')==='1',benchmarkMode=renderOptions.get('benchmark')==='1',diagnosticPanel=document.querySelector('#diagnostics'),frameSamples=[],syncSamples=[],messageTimes=[],gpuPendingQueries=[],gpuFrameTimes=[];let previousFrame=0,lastDiagnosticUpdate=0,raycastCount=0,lastRaycastCount=0,lastResourceScan=0,benchmarkInitialized=false,gpuTimerExtension=null,lastRaycastAt=0;
 if(diagnosticsEnabled)diagnosticPanel.classList.remove('hidden');
 if(renderOptions.has('aa')||renderOptions.has('shadows')||renderOptions.has('shadow')||renderOptions.has('graphics'))console.info(`[graphics] profile=${renderOptions.get('graphics')||'custom'} antialias=${renderOptions.has('aa')?renderOptions.get('aa')==='1':graphicsProfile.antialias} shadows=${renderer.shadowMap.enabled} shadowMap=${shadowMapSize} DPR=${renderer.getPixelRatio()}`);
@@ -172,7 +172,7 @@ function spatialSound(source,volume=1){
  let blocked=false;
  if(!crossFloor&&distance>1&&distance<32){
   audioDirection.copy(audioPosition).sub(camera.position).normalize();audioRay.set(camera.position,audioDirection);audioRay.far=Math.max(.05,distance-.5);
-  const group=zone==='BASEMENT'?zoneB:zoneA;
+  const group=zoneGroups[zone]||zoneA;
   blocked=audioRay.intersectObjects(staticMeshes.get(group),false).some(hit=>hit.object.visible);
  }
  camera.worldToLocal(audioPosition);
@@ -197,7 +197,7 @@ document.querySelector('#join').addEventListener('click',menuSound);
 document.addEventListener('pointerdown',e=>{if(e.target!==soundButton&&myId&&!soundscape.ready)void enableGameSound()},{capture:true});
 document.addEventListener('keydown',e=>{if(e.target!==soundButton&&myId&&!soundscape.ready)void enableGameSound()},{capture:true});
 function makeItem(type){const g=new THREE.Group();const mat=new THREE.MeshStandardMaterial({color:itemColors[type]||0xc5aa70,emissive:itemColors[type]||0xc5aa70,emissiveIntensity:.17,metalness:type==='mirror'?.75:.1,roughness:.35});if(type==='mirror'){const frame=new THREE.Mesh(new THREE.TorusGeometry(.22,.045,7,20),mats.goldGlow);g.add(frame);const glass=new THREE.Mesh(new THREE.CircleGeometry(.19,20),mat);glass.position.z=.01;g.add(glass)}else if(type==='candle'){cylinder(g,0,.15,0,.09,.12,.3,mat,9);const flame=new THREE.Mesh(new THREE.ConeGeometry(.055,.18,7),new THREE.MeshBasicMaterial({color:0xffbd5b}));flame.position.y=.39;g.add(flame)}else if(type==='book'){box(g,0,.1,0,.3,.22,.23,mat,true,true,false);box(g,0,.1,-.12,.32,.24,.035,mats.goldGlow,true,true,false)}else{const head=new THREE.Mesh(new THREE.SphereGeometry(.11,9,8),mat);head.position.y=.26;g.add(head);cylinder(g,0,.08,0,.14,.08,.28,mat,8)}g.userData.type=type;dynamic.add(g);return g}
-function updateWindowBoards(s){for(const w of s.windows){let g=windowBoards.get(w.id);if(!g){g=new THREE.Group();g.userData.aimTarget=true;dynamic.add(g);windowBoards.set(w.id,g);const meta={north:[13,6,'z'],east:[32,10.5,'x'],south:[25,24,'z'],west:[8,19.5,'x']}[w.id],horizontal=meta[2]==='z',target=new THREE.Mesh(new THREE.BoxGeometry(horizontal?1.45:.16,1.35,horizontal?.16:1.45),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));target.position.set(meta[0],1.45,meta[1]);target.userData.raycastIgnore=true;g.add(target);for(let i=0;i<2;i++){const board=new THREE.Mesh(new THREE.BoxGeometry(horizontal?1.45:.13,.13,horizontal?.13:1.45),mats.board);board.position.set(meta[0],.95+i*.45,meta[1]);board.castShadow=true;board.visible=false;g.add(board)}}g.visible=(w.x>90)===(gameState?.players.find(p=>p.id===myId)?.location==='BASEMENT');g.position.x=w.x>90?-85:0;if(g.children[1].visible!==(w.hp>0)){g.children[1].visible=w.hp>0;nextShadowRefresh=0}if(g.children[2].visible!==(w.hp>1)){g.children[2].visible=w.hp>1;nextShadowRefresh=0}}}
+function updateWindowBoards(s){for(const w of s.windows){let g=windowBoards.get(w.id);if(!g){g=new THREE.Group();g.userData.aimTarget=true;dynamic.add(g);windowBoards.set(w.id,g);const meta={north:[13,6,'z'],east:[32,10.5,'x'],south:[25,24,'z'],west:[8,19.5,'x']}[w.id],horizontal=meta[2]==='z',target=new THREE.Mesh(new THREE.BoxGeometry(horizontal?1.45:.16,1.35,horizontal?.16:1.45),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));target.position.set(meta[0],1.45,meta[1]);target.userData.raycastIgnore=true;g.add(target);for(let i=0;i<2;i++){const board=new THREE.Mesh(new THREE.BoxGeometry(horizontal?1.45:.13,.13,horizontal?.13:1.45),mats.board);board.position.set(meta[0],.95+i*.45,meta[1]);board.castShadow=true;board.visible=false;g.add(board)}}g.visible=floorOf(w)===floorOf(gameState?.players.find(p=>p.id===myId));g.position.x=w.x>90?-85:0;if(g.children[1].visible!==(w.hp>0)){g.children[1].visible=w.hp>0;nextShadowRefresh=0}if(g.children[2].visible!==(w.hp>1)){g.children[2].visible=w.hp>1;nextShadowRefresh=0}}}
 const rescueStations=[[102,14],[114,14]],rescueModels=[];
 for(const [x,z] of rescueStations){
  const group=new THREE.Group();group.position.set(x,0,z);zoneB.add(group);
@@ -206,16 +206,16 @@ for(const [x,z] of rescueStations){
  for(let i=0;i<8;i++){const a=i*Math.PI/4;const bar=cylinder(group,Math.cos(a)*.50,1.03,Math.sin(a)*.50,.019,.019,1.82,cocoonWireMaterial,5);bar.rotation.z=Math.cos(a)*.10;bar.rotation.x=-Math.sin(a)*.10}
  rescueModels.push(group);
 }
-const raycaster=new THREE.Raycaster();let targetInfo='',lastAimAt=0,cachedAim=null,cachedAimRoom=null,cachedAimPosition='',cachedAimYaw=NaN,cachedAimPitch=NaN,cachedAimScene='';function getAimTarget(){if(!gameState)return null;const local=gameState.players.find(p=>p.id===myId);if(!local||local.state!=='FREE'||local.location==='STAIRS')return null;const now=performance.now(),activeZone=local.x>90?zoneB:zoneA,positionKey=`${local.x.toFixed(2)},${local.z.toFixed(2)}`,sceneKey=local.x>90?'basement':'surface';if(now-lastAimAt<100&&cachedAimRoom===gameState.room&&cachedAimPosition===positionKey&&cachedAimYaw===yaw&&cachedAimPitch===pitch&&cachedAimScene===sceneKey)return cachedAim;lastAimAt=now;cachedAimRoom=gameState.room;cachedAimPosition=positionKey;cachedAimYaw=yaw;cachedAimPitch=pitch;cachedAimScene=sceneKey;raycastCount++;camera.updateMatrixWorld(true);raycaster.far=2;raycaster.setFromCamera(aimCenter,camera);const candidates=[];for(const [id,o] of items3d)if(o.visible)candidates.push({obj:o,kind:'item',id});for(const [id,o] of windowBoards)if(o.visible)candidates.push({obj:o,kind:'window',id});raycastHits.length=0;for(const mesh of staticMeshes.get(activeZone))if(mesh.visible)raycastHits.push(mesh);for(const candidate of candidates)raycastHits.push(candidate.obj);const hits=raycaster.intersectObjects(raycastHits,true);for(const hit of hits){let object=hit.object,ignore=false;while(object){if(object.userData?.raycastIgnore){ignore=true;break}object=object.parent}if(ignore)continue;object=hit.object;let found=null;while(object&&!found){found=candidates.find(q=>q.obj===object);object=object.parent}if(found){cachedAim=hit.distance<=2?found:null;return cachedAim}cachedAim=null;return null}cachedAim=null;return cachedAim}
+const raycaster=new THREE.Raycaster();let targetInfo='',lastAimAt=0,cachedAim=null,cachedAimRoom=null,cachedAimPosition='',cachedAimYaw=NaN,cachedAimPitch=NaN,cachedAimScene='';function getAimTarget(){if(!gameState)return null;const local=gameState.players.find(p=>p.id===myId);if(!local||local.state!=='FREE'||local.location==='STAIRS')return null;const now=performance.now(),activeZone=zoneGroups[floorOf(local)]||zoneA,positionKey=`${local.x.toFixed(2)},${local.z.toFixed(2)}`,sceneKey=floorOf(local);if(now-lastAimAt<100&&cachedAimRoom===gameState.room&&cachedAimPosition===positionKey&&cachedAimYaw===yaw&&cachedAimPitch===pitch&&cachedAimScene===sceneKey)return cachedAim;lastAimAt=now;cachedAimRoom=gameState.room;cachedAimPosition=positionKey;cachedAimYaw=yaw;cachedAimPitch=pitch;cachedAimScene=sceneKey;raycastCount++;camera.updateMatrixWorld(true);raycaster.far=2;raycaster.setFromCamera(aimCenter,camera);const candidates=[];for(const [id,o] of items3d)if(o.visible)candidates.push({obj:o,kind:'item',id});for(const [id,o] of windowBoards)if(o.visible)candidates.push({obj:o,kind:'window',id});raycastHits.length=0;for(const mesh of staticMeshes.get(activeZone))if(mesh.visible)raycastHits.push(mesh);for(const candidate of candidates)raycastHits.push(candidate.obj);const hits=raycaster.intersectObjects(raycastHits,true);for(const hit of hits){let object=hit.object,ignore=false;while(object){if(object.userData?.raycastIgnore){ignore=true;break}object=object.parent}if(ignore)continue;object=hit.object;let found=null;while(object&&!found){found=candidates.find(q=>q.obj===object);object=object.parent}if(found){cachedAim=hit.distance<=2?found:null;return cachedAim}cachedAim=null;return null}cachedAim=null;return cachedAim}
 let repairCacheState=null,repairCache=null;function nearestRepairWindow(){if(gameState===repairCacheState)return repairCache;repairCacheState=gameState;const player=gameState?.players.find(p=>p.id===myId);if(!player||player.role!=='engineer')return repairCache=null;return repairCache=gameState.windows.filter(w=>w.hp<2&&Math.hypot(player.x-w.x,player.z-w.z)<=1.5).sort((a,b)=>Math.hypot(player.x-a.x,player.z-a.z)-Math.hypot(player.x-b.x,player.z-b.z))[0]||null}
 const worldPose=e=>({...e,...visualPosition(e)});
-const floorOf=e=>e.location||(e.x>90?'BASEMENT':'GROUND');
+const floorOf=e=>e.location||(e.x>=200&&e.x<300?'UPPER':e.x>=100&&e.x<200?'BASEMENT':'GROUND');
 let monsterShouldBeVisible=false,localLife=null,eyeHeight=1.62;
 function syncState(s){
  if(benchmarkMode&&benchmarkInitialized)return;
  const syncStart=diagnosticsEnabled?performance.now():0,receivedAt=performance.now();gameState=s;
  const local=s.players.find(p=>p.id===myId);if(!local)return;
- const zone=floorOf(local),basement=zone==='BASEMENT',onStairs=zone==='STAIRS';
+ const zone=floorOf(local),basement=zone==='BASEMENT',upper=zone==='UPPER',onStairs=zone==='STAIRS';
  const renderPose=worldPose(local),previous=localSnapshots.samples[localSnapshots.samples.length-1];
  if(!previous||Math.hypot(previous.x-renderPose.x,previous.y-renderPose.y,previous.z-renderPose.z)>3)localSnapPending=true;
  localSnapshots.push(renderPose,receivedAt,local.state);
@@ -223,9 +223,9 @@ function syncState(s){
  if(localLife!==local.state){if(local.state!=='FREE'){keyboard.clear();keys={};leftMouse=false;touchBindings?.clear()}localLife=local.state}
  if(mobile){document.querySelector('#touch-controls').classList.toggle('inactive',local.state!=='FREE'||['VICTORY','DEFEAT'].includes(s.status));setText('#touch-tool',local.role==='engineer'?'РЕМОНТ':'ДИКТОФОН')}
  if(activeEnvironment!==zone){
-  activeEnvironment=zone;scene.fog.density=basement?.027:.020;
-  scene.background.set(basement?0x101416:0x170d21);hemi.intensity=basement?.61:.85;
-  indoorLight.position.set(basement?23:25,basement?-.65:2.7,basement?11:10);nextShadowRefresh=0;
+  activeEnvironment=zone;scene.fog.density=basement?.027:upper?.018:.020;
+  scene.background.set(basement?0x101416:upper?0x1a1718:0x170d21);hemi.intensity=basement?.61:upper?.72:.85;
+  indoorLight.position.set(basement?23:25,basement?-.65:upper?5.9:2.7,basement?11:upper?15:10);nextShadowRefresh=0;
  }
  const visible=e=>onStairs||floorOf(e)==='STAIRS'||floorOf(e)===zone;
  for(const p of s.players){
@@ -241,9 +241,9 @@ function syncState(s){
  for(const [id,g] of items3d){g.visible=groundItems.has(id);if(!g.visible)itemSnapshots.delete(id)}
  for(const it of s.items){
   let g=items3d.get(it.type);if(!g){g=makeItem(it.type);items3d.set(it.type,g)}
-  const itemBasement=it.x>90;g.visible=onStairs||itemBasement===basement;
+  const itemZone=floorOf(it);g.visible=onStairs||itemZone===zone;
   let track=itemSnapshots.get(it.type);if(!track){track=new SnapshotBuffer();itemSnapshots.set(it.type,track)}
-  track.push({...it,x:it.x-(itemBasement?85:0),y:(it.y??.14)+(itemBasement?-2.6:0)},receivedAt,itemBasement?'BASEMENT':'GROUND');
+  track.push({...it,...visualPosition(it)},receivedAt,itemZone);
  }
  updateWindowBoards(s);renderHud();if(diagnosticsEnabled)syncSamples.push(performance.now()-syncStart);
 }
@@ -333,8 +333,8 @@ const cameraRay=new THREE.Raycaster(),carryOrigin=new THREE.Vector3(),carryDirec
 const cameraTarget=new THREE.Vector3(),lightDirection=new THREE.Vector3(),socketPosition=new THREE.Vector3();
 function carriedCamera(monster,zone){
  carryOrigin.set(monster.x,monster.y+1.46,monster.z);
- const blockers=[...(zone==='BASEMENT'?staticMeshes.get(zoneB):staticMeshes.get(zoneA)),...stairMeshes];
- if(zone==='STAIRS')blockers.push(...staticMeshes.get(zoneB));
+ const blockers=[...(zoneGroups[zone]?staticMeshes.get(zoneGroups[zone]):[]),...stairMeshes];
+ if(zone==='STAIRS'){for(const floor of [local.stairsFrom,local.stairsTo])if(zoneGroups[floor])blockers.push(...staticMeshes.get(zoneGroups[floor]))}
  let best=-1;
  for(const angle of [0,Math.PI/2,-Math.PI/2,Math.PI]){
   const a=monster.yaw+angle;carryDirection.set(Math.sin(a),.08,Math.cos(a)).normalize();
@@ -408,18 +408,17 @@ const cullState=new Map();
 scene.traverse(o=>{if(o.isMesh){cullState.set(o,o.frustumCulled);o.frustumCulled=false}});
 try{
  camera.aspect=1;camera.updateProjectionMatrix();renderer.setRenderTarget(warmTarget);
- for(const basement of [false,true]){
-  zoneA.visible=!basement;zoneB.visible=basement;otherworldSky.visible=!basement;
-  camera.position.set(basement?23:15,basement?-.98:1.62,basement?11:13);
+ for(const level of ['GROUND','BASEMENT','UPPER']){
+  zoneA.visible=level==='GROUND';zoneB.visible=level==='BASEMENT';zoneC.visible=level==='UPPER';otherworldSky.visible=level!=='BASEMENT';
+  camera.position.set(level==='BASEMENT'?23:level==='UPPER'?20:15,level==='BASEMENT'?-.98:level==='UPPER'?4.82:1.62,level==='BASEMENT'?11:level==='UPPER'?15:13);
   camera.rotation.set(0,0,0,'YXZ');otherworldSky.position.copy(camera.position);
   camera.updateMatrixWorld(true);
   if(renderer.compileAsync)await renderer.compileAsync(scene,camera);
   else renderer.compile(scene,camera);
   renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);
-  // Also warm the actual screen-output shader variants while the canvas is hidden.
   renderer.setRenderTarget(null);renderer.render(scene,camera);renderer.setRenderTarget(warmTarget);
   if(shaderError)throw shaderError;
-  await report(basement?98:95,basement?'Подвал готов':'Здание и двор готовы');
+  await report(level==='BASEMENT'?98:level==='UPPER'?97:95,level==='BASEMENT'?'Подвал готов':level==='UPPER'?'Второй этаж готов':'Здание и двор готовы');
  }
 }finally{
  renderer.debug.onShaderError=previousShaderError;
@@ -427,7 +426,7 @@ try{
  renderer.setRenderTarget(previousTarget);warmTarget.dispose();
  camera.position.copy(savedPosition);camera.rotation.copy(savedRotation);camera.aspect=savedAspect;camera.updateProjectionMatrix();
  // Keep both floors rendered: the basement must be visible through the stairwell opening.
- zoneA.visible=true;zoneB.visible=true;otherworldSky.visible=true;
+ zoneA.visible=true;zoneB.visible=true;zoneC.visible=true;otherworldSky.visible=true;
  for(const model of players3d.values())model.visible=false;
  for(const model of items3d.values())model.visible=false;
  monsterMesh.visible=false;nextShadowRefresh=0;
