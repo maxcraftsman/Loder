@@ -41,11 +41,15 @@ test('item pickup requires explicit target and clear path', () => {
   assert.equal(item.state, 'carried', 'aimed, reachable item should be picked up');
 });
 
-test('broken window opens passage while boarded window blocks it', () => {
+test('closed window blocks passage and an open window allows it', () => {
   const game = joined();
+  const window = game.windows.find(w => w.id === 'north');
+  assert.equal(window.open, false);
   assert.equal(positionFree(13, 6, game), false);
-  game.windows.find(w => w.id === 'north').hp = 0;
+  window.open = true;
   assert.equal(positionFree(13, 6, game), true);
+  window.open = false;
+  assert.equal(positionFree(13, 6, game), false);
 });
 
 test('cocoon interaction positions are reachable outside both wire cages', () => {
@@ -122,17 +126,21 @@ test('dropping item places it on floor ahead of player', () => {
   assert.equal(item.y, 0.14);
 });
 
-test('engineer repairs one window board after repair duration', () => {
+test('player can open and close a nearby window with the interaction key', () => {
   const game = joined();
   const player = game.players[0];
   const window = game.windows.find(w => w.id === 'north');
-  window.hp = 1;
-  player.x = 13;
-  player.z = 5.1;
   game.monster.state = 'DESPAWNED';
-  applyInput(game, 'p1', 'engineer', { tool: true });
-  for (let i = 0; i < 49; i++) tick(game, 0.05);
-  assert.equal(window.hp, 1);
+  player.x = 13;
+  player.z = 7;
+  applyInput(game, 'p1', 'engineer', { interact: true, aimWindow: 'north' });
   tick(game, 0.05);
-  assert.equal(window.hp, 2);
+  assert.equal(window.open, true);
+  assert.equal(positionFree(13, 6, game), true);
+  applyInput(game, 'p1', 'engineer', { interact: false });
+  tick(game, 0.05);
+  applyInput(game, 'p1', 'engineer', { interact: true, aimWindow: 'north' });
+  tick(game, 0.05);
+  assert.equal(window.open, false);
+  assert.equal(positionFree(13, 6, game), false);
 });
