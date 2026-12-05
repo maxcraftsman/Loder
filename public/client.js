@@ -37,7 +37,7 @@ await report(49,'Проверка кэша ресурсов…');
 const resourceCache=await openResourceCache();
 await report(50,'Подготовка текстур…');
 await applyWorldMaterials(THREE,mats,profileName,renderer.capabilities.getMaxAnisotropy(),(done,total,name,hit)=>report(50+done/total*25,(hit?'Текстуры из кэша: ':'Генерация текстур: ')+done+' / '+total),resourceCache,readAssetRevision('material'));
-const zoneA=new THREE.Group(),zoneB=new THREE.Group();scene.add(zoneA,zoneB);const staticMeshes=new Map([[zoneA,[]],[zoneB,[]]]),ITEM_TYPES=['doll','mirror','candle','book'],raycastHits=[],aimCenter=new THREE.Vector2(0,0),boxGeometries=new Map(),cylinderGeometries=new Map(),bushGeometry=new THREE.IcosahedronGeometry(1,1),bushMaterials=[0x263a2e,0x304333,0x374435].map(color=>new THREE.MeshStandardMaterial({color,roughness:1})),cocoonWireMaterial=new THREE.MeshStandardMaterial({color:0x77766c,metalness:.7,roughness:.38});const keyboard=createKeyboard(),touchInput=createTouchInput();let touchBindings=null;let nextShadowRefresh=0,activeEnvironment=null;let gameState=null,myId=null,myRole='engineer',gameMode='solo',socket=null,locked=false,yaw=0,pitch=0,keys={},leftMouse=false,lastSend=0,aimInfo='';
+const zoneA=new THREE.Group(),zoneB=new THREE.Group(),zoneC=new THREE.Group();scene.add(zoneA,zoneB,zoneC);const staticMeshes=new Map([[zoneA,[]],[zoneB,[]],[zoneC,[]]]),ITEM_TYPES=['doll','mirror','candle','book'],raycastHits=[],aimCenter=new THREE.Vector2(0,0),boxGeometries=new Map(),cylinderGeometries=new Map(),bushGeometry=new THREE.IcosahedronGeometry(1,1),bushMaterials=[0x263a2e,0x304333,0x374435].map(color=>new THREE.MeshStandardMaterial({color,roughness:1})),cocoonWireMaterial=new THREE.MeshStandardMaterial({color:0x77766c,metalness:.7,roughness:.38});const keyboard=createKeyboard(),touchInput=createTouchInput();let touchBindings=null;let nextShadowRefresh=0,activeEnvironment=null;let gameState=null,myId=null,myRole='engineer',gameMode='solo',socket=null,locked=false,yaw=0,pitch=0,keys={},leftMouse=false,lastSend=0,aimInfo='';
 const diagnosticsEnabled=renderOptions.get('debug')==='1',benchmarkMode=renderOptions.get('benchmark')==='1',diagnosticPanel=document.querySelector('#diagnostics'),frameSamples=[],syncSamples=[],messageTimes=[],gpuPendingQueries=[],gpuFrameTimes=[];let previousFrame=0,lastDiagnosticUpdate=0,raycastCount=0,lastRaycastCount=0,lastResourceScan=0,benchmarkInitialized=false,gpuTimerExtension=null,lastRaycastAt=0;
 if(diagnosticsEnabled)diagnosticPanel.classList.remove('hidden');
 if(renderOptions.has('aa')||renderOptions.has('shadows')||renderOptions.has('shadow')||renderOptions.has('graphics'))console.info(`[graphics] profile=${renderOptions.get('graphics')||'custom'} antialias=${renderOptions.has('aa')?renderOptions.get('aa')==='1':graphicsProfile.antialias} shadows=${renderer.shadowMap.enabled} shadowMap=${shadowMapSize} DPR=${renderer.getPixelRatio()}`);
@@ -51,10 +51,10 @@ function floor(group,x,z,sx,sz,material,y=-.13){return box(group,x,y,z,sx,.25,sz
 function buildWorldA(){
   // Shaft through both overlapping ground-floor surfaces, aligned with the stair flight.
   floor(zoneA,11.5,15,23,30,mats.grass);floor(zoneA,35,15,10,30,mats.grass);
-  floor(zoneA,26.5,2.5,7,5,mats.grass);floor(zoneA,26.5,19.5,7,21,mats.grass);
+  floor(zoneA,26.5,2.5,7,5,mats.grass);floor(zoneA,23.5,19.5,1,21,mats.grass);floor(zoneA,29.125,19.5,1.75,21,mats.grass);floor(zoneA,26.125,14.45,4.25,10.9,mats.grass);floor(zoneA,26.125,26.05,4.25,7.9,mats.grass);
   floor(zoneA,26.5,5.45,7,.9,mats.grass);floor(zoneA,26.5,8.55,7,.9,mats.grass);
   floor(zoneA,15.5,15,15,18,mats.ground,-.1);floor(zoneA,31,15,2,18,mats.ground,-.1);
-  floor(zoneA,26.5,16.5,7,15,mats.ground,-.1);
+  floor(zoneA,23.5,16.5,1,15,mats.ground,-.1);floor(zoneA,29.125,16.5,1.75,15,mats.ground,-.1);floor(zoneA,26.125,14.45,4.25,10.9,mats.ground,-.1);floor(zoneA,26.125,23.05,4.25,1.9,mats.ground,-.1);
   floor(zoneA,26.5,8.55,7,.9,mats.ground,-.1);
   // Solid perimeter fence and corner posts.
   box(zoneA,20,1.5,0,40,3,.35,mats.wood);box(zoneA,20,1.5,30,40,3,.35,mats.wood);box(zoneA,0,1.5,15,.35,3,30,mats.wood);box(zoneA,40,1.5,15,.35,3,30,mats.wood);
@@ -77,7 +77,7 @@ function buildWorldA(){
   // Roof and doorway lintels.
   box(zoneA,20,3.32,15,24.4,.24,18.4,mats.ceiling);
   for(const [x,z,axis] of [[18,10,'x'],[18,19,'x'],[13,15,'z'],[25,15,'z']])box(zoneA,x,2.73,z,axis==='x'?.5:1.5,.98,axis==='x'?1.5:.5,mats.inner);
-  // upper window lintels and sills; replace with boards according to state.
+  // upper window lintels and sills; the interactive window mesh is added dynamically.
   for(const w of [{x:13,z:6,axis:'z'},{x:32,z:10.5,axis:'x'},{x:25,z:24,axis:'z'},{x:8,z:19.5,axis:'x'}]){
     if(w.axis==='z'){box(zoneA,w.x,2.65,w.z,1.55,.95,.55,mats.wall);box(zoneA,w.x,.38,w.z,1.55,.76,.55,mats.wall)}else{box(zoneA,w.x,2.65,w.z,.55,.95,1.55,mats.wall);box(zoneA,w.x,.38,w.z,.55,.76,1.55,mats.wall)}
   }
@@ -106,8 +106,41 @@ function buildWorldB(){
   const ritualLight=new THREE.PointLight(0xc49b6c,15,8,2);ritualLight.position.set(108,1.1,11);zoneB.add(ritualLight);
   for(let i=0;i<4;i++){const a=-Math.PI/2+i*Math.PI/2;const x=108+Math.cos(a)*1.22,z=11+Math.sin(a)*1.22;box(zoneB,x,.28,z,.5,.55,.5,mats.stone);cylinder(zoneB,x,.63,z,.22,.18,.16,mats.goldGlow,8)}
 }
+function buildWorldC(){
+  // Upper floor: five rooms around a compact central hall. The stair opening is at x=224..229, z=20..22.
+  floor(zoneC,216.375,15,16.75,18,mats.ground,-.1);
+  floor(zoneC,230.5,15,3,18,mats.ground,-.1);
+  floor(zoneC,226.875,12.95,4.25,13.9,mats.ground,-.1);
+  floor(zoneC,226.875,23.05,4.25,1.9,mats.ground,-.1);
+  const wallX=(x,z1,z2,mat=mats.wall)=>box(zoneC,x,1.6,(z1+z2)/2,.5,3.2,z2-z1,mat);
+  const wallZ=(z,x1,x2,mat=mats.wall)=>box(zoneC,(x1+x2)/2,1.6,z,x2-x1,3.2,.5,mat);
+  wallX(208,6,24);wallX(232,6,24);wallZ(6,208,232);wallZ(24,208,224.75);wallZ(24,229,232);
+  wallX(220,6,9.25,mats.inner);wallX(220,10.75,18.25,mats.inner);wallX(220,19.75,24,mats.inner);
+  wallZ(15,208,212,mats.inner);wallZ(15,214,220,mats.inner);wallZ(15,220,226,mats.inner);wallZ(15,228,232,mats.inner);
+  wallX(226,15,18.25,mats.inner);wallX(226,19.75,24,mats.inner);
+  box(zoneC,220,3.32,15,24.4,.24,18.4,mats.ceiling);
+  // Master bedroom.
+  box(zoneC,213, .12,10,2.8,.24,3.6,mats.wood);box(zoneC,213,.38,10,2.55,.32,3.35,mats.cloth);
+  box(zoneC,212.25,.61,8.9,.75,.22,.55,mats.cloth);box(zoneC,213.75,.61,8.9,.75,.22,.55,mats.cloth);
+  box(zoneC,210, .55,12.7,1.1,1.1,.65,mats.wood);box(zoneC,216,.55,12.7,1.1,1.1,.65,mats.wood);
+  // Guest bedroom.
+  box(zoneC,213,.12,20,2.6,.24,3.3,mats.wood);box(zoneC,213,.38,20,2.4,.32,3.05,mats.cloth);
+  box(zoneC,216,.75,18.2,.85,1.5,.45,mats.wood);
+  // Children's room.
+  box(zoneC,227,.12,10,2.3,.24,3.1,mats.wood);box(zoneC,227,.38,10,2.15,.32,2.9,mats.cloth);
+  for(const [x,z] of [[224,11.8],[229,12.2],[230,8.5]]){const toy=new THREE.Mesh(new THREE.SphereGeometry(.22,8,7),mats.item);toy.position.set(x,.25,z);zoneC.add(toy)}
+  box(zoneC,229,.75,7.5,1.1,1.5,.5,mats.wood);
+  // Bathroom and wardrobe.
+  box(zoneC,222.3,.35,20.2,2.8,.7,1.25,mats.plate);box(zoneC,222.3,.72,20.2,2.55,.12,1.05,mats.inner);
+  cylinder(zoneC,223.1,.22,22.1,.34,.34,.42,mats.plate,12);box(zoneC,223.1,.48,22.1,.72,.16,.78,mats.plate);
+  box(zoneC,229,.9,19.5,1.25,1.8,.75,mats.wood);box(zoneC,229,.9,21.5,1.25,1.8,.75,mats.wood);
+  // Family photographs and simple ceiling fixtures.
+  for(const [x,z] of [[210,6.3],[230,6.3],[210,23.7],[230,23.7]]){box(zoneC,x,2.05,z,.7,.55,.08,mats.wood);box(zoneC,x,2.05,z-.05,.56,.41,.035,mats.goldGlow)}
+  for(const [x,z] of [[214,11],[227,14],[222,21]]){box(zoneC,x,3.05,z,.5,.1,.35,mats.plate,false,true,false)}
+  const light=new THREE.PointLight(0xc9d2c2,14,12,2);light.position.set(220,2.8,15);zoneC.add(light);
+}
 await report(76,'Создание здания и двора…');
-buildWorldA();await report(80,'Создание подвала и лестницы…');buildWorldB();zoneB.position.set(-85,-2.6,0);const stairwell=createStairwell(THREE,scene,mats.stone);const stairMeshes=[];stairwell.traverse(o=>{if(o.isMesh)stairMeshes.push(o)});
+buildWorldA();await report(78,'Создание второго этажа…');buildWorldC();zoneC.position.set(-200,3.2,0);await report(80,'Создание подвала и лестниц…');buildWorldB();zoneB.position.set(-85,-2.6,0);const stairMeshes=[];for(const stairwell of [createStairwell(THREE,scene,mats.stone),createStairwell(THREE,scene,mats.stone,{startX:29,startY:0,endY:3.2,z:21})])stairwell.traverse(o=>{if(o.isMesh)stairMeshes.push(o)});
 await report(83,'Загрузка модели монстра…');
 const dracoLoader=new DRACOLoader();dracoLoader.setDecoderPath('/vendor/libs/draco/');
 const gltfLoader=new GLTFLoader();gltfLoader.setDRACOLoader(dracoLoader);
