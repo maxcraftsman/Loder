@@ -16,13 +16,12 @@ test('disconnected human releases their role to a bot and a new human can take i
  applyInput(g,'c','engineer',{});assert.equal(g.players[0].id,'c');assert.equal(g.players[0].bot,false);
  assert.equal(publicState(g,2).players.filter(p=>p.id).length,2);
 });
-test('ritual freezes when either partner is captured and resumes rollback after rescue',()=>{
+test('ritual progress resets when a monster captures either partner',()=>{
  const g=createGame('RIT001','coop');applyInput(g,'a','engineer',{});applyInput(g,'b','scout',{});
  g.monster.state='DESPAWNED';g.ritual.slots=['doll','mirror','book','candle'];g.ritual.progress=5;g.ritual.state='ACTIVE';
  const p=g.players[1];p.state='COCOONED';p.x=102;p.z=14;p.location='BASEMENT';
- tick(g,.05);assert.equal(g.ritual.state,'FROZEN_EMERGENCY');assert.equal(g.ritual.progress,5);
- tick(g,.05);assert.ok(g.ritual.crisis<15);p.state='FREE';tick(g,.05);
- assert.equal(g.ritual.state,'PAUSED_ROLLBACK');assert.ok(g.ritual.progress<5);
+ tick(g,.05);assert.equal(g.ritual.state,'READY');assert.equal(g.ritual.progress,0);assert.equal(g.ritual.crisis,0);
+ p.state='FREE';tick(g,.05);assert.equal(g.ritual.state,'READY');assert.equal(g.ritual.progress,0);
 });
 test('a despawned monster stays despawned during simulation',()=>{
  const g=createGame('MON001','solo');applyInput(g,'a','engineer',{});g.monster.state='DESPAWNED';
