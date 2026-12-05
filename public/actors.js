@@ -72,7 +72,7 @@ export function createMonsterActor(THREE,gltf){
  model.traverse(object=>{
   if(object.isSkinnedMesh)skinnedMeshes.push(object);
  });
- // The GLB contains LOD0 body/hair followed by four alternate LOD meshes.
+ // The GLB contains LOD0 body/hair followed by five alternate LOD meshes.
  for(const mesh of skinnedMeshes.slice(2)){mesh.parent?.remove(mesh);mesh.geometry?.dispose()}
  model.traverse(object=>{if(object.isMesh){object.castShadow=true;object.receiveShadow=true}});
  // The source model faces +Z; the game actor convention faces -Z.

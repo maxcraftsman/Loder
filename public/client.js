@@ -4,6 +4,7 @@ import { createStairwell, visualPosition } from './stairs.js';
 import { applyWorldMaterials, meterUV } from './materials.js';
 import { createActor, createMonsterActor, animateActor } from './actors.js';
 import { GLTFLoader } from '/vendor/loaders/GLTFLoader.js';
+import { DRACOLoader } from '/vendor/loaders/DRACOLoader.js';
 import { openResourceCache, cachedResource, readAssetRevision } from './resource-cache.mjs';
 import { prepareSoundBank, validSoundBank, createSoundscape, createSoundDirector, acousticGain } from './soundscape.mjs';
 import { createMouseLook } from './mouse-look.mjs';
@@ -107,7 +108,10 @@ function buildWorldB(){
 await report(76,'Создание здания и двора…');
 buildWorldA();await report(80,'Создание подвала и лестницы…');buildWorldB();zoneB.position.set(-85,-2.6,0);const stairwell=createStairwell(THREE,scene,mats.stone);const stairMeshes=[];stairwell.traverse(o=>{if(o.isMesh)stairMeshes.push(o)});
 await report(83,'Загрузка модели монстра…');
-const monsterGLTF=await new GLTFLoader().loadAsync('/models/output.glb');
+const dracoLoader=new DRACOLoader();dracoLoader.setDecoderPath('/vendor/libs/draco/');
+const gltfLoader=new GLTFLoader();gltfLoader.setDRACOLoader(dracoLoader);
+let monsterGLTF;
+try{monsterGLTF=await gltfLoader.loadAsync('/models/output.glb')}finally{dracoLoader.dispose()}
 await report(83,'Подготовка персонажей и предметов…');
 const dynamic=new THREE.Group();scene.add(dynamic);const players3d=new Map(),items3d=new Map(),windowBoards=new Map(),playerSnapshots=new Map(),itemSnapshots=new Map();const monsterSnapshots=new SnapshotBuffer(),localSnapshots=new SnapshotBuffer();let localSnapPending=false,cameraInitialized=false;
 const itemColors={doll:0xc69865,mirror:0x9ac5cb,candle:0xdfc772,book:0x704848};
