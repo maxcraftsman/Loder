@@ -150,3 +150,55 @@ test('ritual completes after exactly ten seconds of continuous reading at server
   assert.equal(g.ritual.progress,10);
  }
 });
+
+
+test('walk and run speeds match the approved 2 m/s and 4 m/s for both roles', () => {
+  for (const role of ['engineer', 'scout']) {
+    for (const [run, expectedSpeed] of [[false, 2], [true, 4]]) {
+      const g = createGame('SPEED01', 'coop');
+      applyInput(g, 'one', 'engineer', {});
+      applyInput(g, 'two', 'scout', {});
+      g.monster.state = 'DESPAWNED';
+      const player = g.players.find(p => p.role === role);
+      player.x = 26;
+      player.z = 20;
+      applyInput(g, player.id, player.role, { yaw: 0, up: true, run });
+      const startZ = player.z;
+      tick(g, 0.05);
+      assert.ok(
+        Math.abs((startZ - player.z) - expectedSpeed * 0.05) < 1e-8,
+        `${role} ${run ? 'run' : 'walk'} speed should be ${expectedSpeed} m/s`
+      );
+    }
+  }
+});
+
+test('both player roles can carry two items but cannot pick up a third', () => {
+  for (const role of ['engineer', 'scout']) {
+    const g = createGame('INV002', 'coop');
+    applyInput(g, 'one', 'engineer', {});
+    applyInput(g, 'two', 'scout', {});
+    g.monster.state = 'DESPAWNED';
+    const player = g.players.find(p => p.role === role);
+    player.x = 26;
+    player.z = 20;
+    const [first, second, third] = g.items;
+    [[26, 19], [27, 20], [25, 20]].forEach(([x, z], index) => {
+      const item = [first, second, third][index];
+      item.x = x;
+      item.z = z;
+      item.state = 'ground';
+    });
+    const pick = item => {
+      applyInput(g, player.id, player.role, { interact: true, aimItem: item.id });
+      tick(g, 0.05);
+      applyInput(g, player.id, player.role, { interact: false });
+      tick(g, 0.05);
+    };
+    pick(first);
+    pick(second);
+    pick(third);
+    assert.deepEqual(player.inventory.map(item => item.type), [first.type, second.type]);
+    assert.equal(third.state, 'ground');
+  }
+});
