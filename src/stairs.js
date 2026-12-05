@@ -1,14 +1,15 @@
 'use strict';
 
-const GROUND='GROUND',STAIRS='STAIRS',BASEMENT='BASEMENT',UPPER='UPPER';
+const GROUND='GROUND',STAIRS='STAIRS',BASEMENT='BASEMENT',UPPER='UPPER',ATTIC='ATTIC';
 const GROUND_ENTRY=Object.freeze({x:29,z:7}),BASEMENT_ENTRY=Object.freeze({x:109,z:7});
 const STAIR_LENGTH=5,STAIR_HALF_WIDTH=.92;
 const STAIR_LINKS=Object.freeze({
  basement:Object.freeze({id:'basement',from:GROUND,to:BASEMENT,entryFrom:GROUND_ENTRY,entryTo:BASEMENT_ENTRY,heightFrom:0,heightTo:-2.6,centerZ:7}),
- upper:Object.freeze({id:'upper',from:GROUND,to:UPPER,entryFrom:Object.freeze({x:29,z:21}),entryTo:Object.freeze({x:224,z:21}),heightFrom:0,heightTo:3.2,centerZ:21})
+ upper:Object.freeze({id:'upper',from:GROUND,to:UPPER,entryFrom:Object.freeze({x:29,z:21}),entryTo:Object.freeze({x:224,z:21}),heightFrom:0,heightTo:3.2,centerZ:21}),
+ attic:Object.freeze({id:'attic',from:UPPER,to:ATTIC,entryFrom:Object.freeze({x:229,z:12.8}),entryTo:Object.freeze({x:324,z:12.8}),heightFrom:3.2,heightTo:6.4,centerZ:12.8})
 });
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-function floorForX(x){if(x>=200&&x<300)return UPPER;if(x>=100&&x<200)return BASEMENT;return GROUND}
+function floorForX(x){if(x>=300&&x<400)return ATTIC;if(x>=200&&x<300)return UPPER;if(x>=100&&x<200)return BASEMENT;return GROUND}
 function locationFor(entity){if(entity.location===STAIRS)return STAIRS;return floorForX(entity.x)}
 function stairZ(entity,z=entity.stairsZ??entity.z,link=STAIR_LINKS[entity.stairsLinkId]||STAIR_LINKS.basement){
  const radius=Number.isFinite(entity.colliderRadius)?entity.colliderRadius:.32;
@@ -47,10 +48,9 @@ function publicLocation(entity){
  return {location,stairsProgress:entity.stairsProgress,stairsZ:entity.stairsZ,stairsFrom:entity.stairsFrom,stairsTo:entity.stairsTo,stairsLinkId:link.id,stairsStartX:link.entryFrom.x,stairsEndX:link.entryTo.x,stairsStartY:link.heightFrom,stairsEndY:link.heightTo};
 }
 function nextStairLink(from,to){
- if(from===to)return null;
- if(from===GROUND)return to===BASEMENT?STAIR_LINKS.basement:STAIR_LINKS.upper;
- if(from===BASEMENT)return STAIR_LINKS.basement;
- if(from===UPPER)return STAIR_LINKS.upper;
- return null;
+ const order=[BASEMENT,GROUND,UPPER,ATTIC],a=order.indexOf(from),b=order.indexOf(to);
+ if(a<0||b<0||a===b)return null;
+ const next=order[a+Math.sign(b-a)];
+ return Object.values(STAIR_LINKS).find(link=>link.from===from&&link.to===next||link.to===from&&link.from===next)||null;
 }
-module.exports={GROUND,STAIRS,BASEMENT,UPPER,GROUND_ENTRY,BASEMENT_ENTRY,STAIR_LENGTH,STAIR_HALF_WIDTH,STAIR_LINKS,floorForX,locationFor,beginTransition,advanceTransition,publicLocation,nextStairLink};
+module.exports={GROUND,STAIRS,BASEMENT,UPPER,ATTIC,GROUND_ENTRY,BASEMENT_ENTRY,STAIR_LENGTH,STAIR_HALF_WIDTH,STAIR_LINKS,floorForX,locationFor,beginTransition,advanceTransition,publicLocation,nextStairLink};

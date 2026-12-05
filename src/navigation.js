@@ -4,6 +4,7 @@ const CELL = 0.5;
 const DIRECTIONS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
 function zoneFor(point) {
+  if (point.x >= 300 && point.x < 400) return 'attic';
   if (point.x >= 200 && point.x < 300) return 'upper';
   return point.x >= 100 && point.x < 200 ? 'basement' : 'main';
 }

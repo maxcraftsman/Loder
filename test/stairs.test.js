@@ -2,17 +2,17 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { GROUND, STAIRS, BASEMENT, UPPER, beginTransition, advanceTransition, publicLocation } = require('../src/stairs');
+const { GROUND, STAIRS, BASEMENT, UPPER, ATTIC, nextStairLink, beginTransition, advanceTransition, publicLocation } = require('../src/stairs');
 const { createGame, applyInput, tick, publicState, positionFree, collisionRects, movePlayer } = require('../src/game');
 
 test('ground-floor floor layers are split around the stairwell opening', () => {
   const client = fs.readFileSync(path.join(__dirname, '..', 'public', 'client.js'), 'utf8');
   const groundWorld = client.slice(client.indexOf('function buildWorldA()'), client.indexOf('function buildWorldB()'));
-  const basementWorld = client.slice(client.indexOf('function buildWorldB()'), client.indexOf('buildWorldA();buildWorldB();'));
+  const basementWorld = client.slice(client.indexOf('function buildWorldB()'), client.indexOf('function buildWorldC()'));
   assert.match(groundWorld, /floor\(zoneA,11\.5,15,23,30,mats\.grass\)/);
   assert.match(groundWorld, /floor\(zoneA,26\.5,2\.5,7,5,mats\.grass\)/);
-  assert.match(groundWorld, /floor\(zoneA,26\.5,19\.5,7,21,mats\.grass\)/);
-  assert.match(groundWorld, /floor\(zoneA,26\.5,16\.5,7,15,mats\.ground,-\.1\)/);
+  assert.match(groundWorld, /floor\(zoneA,26\.125,14\.45,4\.25,10\.9,mats\.grass\)/);
+  assert.match(groundWorld, /floor\(zoneA,26\.125,14\.45,4\.25,10\.9,mats\.ground,-\.1\)/);
   assert.match(basementWorld, /floor\(zoneB,108,8,16,16,mats\.stone\)/);
 });
 
@@ -165,4 +165,42 @@ test('player can enter and leave the upper staircase through normal movement', (
   for (let i = 0; i < 55 && player.location !== GROUND; i++) tick(game, 0.05);
   assert.equal(player.location, GROUND);
   assert.equal(player.x, 29);
+});
+
+test('attic staircase connects upper floor to attic in both directions',()=>{
+ const e={x:229,z:12.8,location:UPPER};
+ assert.equal(beginTransition(e,1,'attic'),true);
+ advanceTransition(e,1,2.5,1);
+ assert.equal(publicLocation(e).stairsLinkId,'attic');
+ advanceTransition(e,1,2.5,1);
+ assert.equal(e.location,ATTIC);assert.equal(e.x,324);
+ assert.equal(beginTransition(e,-1,'attic'),true);
+ advanceTransition(e,-1,5,1);
+ assert.equal(e.location,UPPER);assert.equal(e.x,229);
+ assert.equal(nextStairLink(ATTIC,BASEMENT).id,'attic');
+ assert.equal(nextStairLink(BASEMENT,ATTIC).id,'basement');
+ assert.equal(nextStairLink(GROUND,ATTIC).id,'upper');
+});
+test('all 18 room reference points and both attic landings are walkable',()=>{
+ const layout=require('../public/house-layout.json'),game=createGame('WORLD01');
+ assert.equal(Object.values(layout).reduce((sum,floor)=>sum+floor.rooms.length,0),18);
+ for(const floor of Object.values(layout))for(const [name,x,z] of floor.rooms)
+  assert.ok(positionFree(x,z,game),name+' must be walkable');
+ assert.ok(positionFree(229,12.8,game));
+ assert.ok(positionFree(324,12.8,game));
+ assert.equal(positionFree(326,12.8,game),false);
+ assert.equal(positionFree(305,10,game),false);
+});
+test('attic transition is driven by authoritative player movement',()=>{
+ const game=createGame('ATTIC','coop');
+ applyInput(game,'one','engineer',{});
+ applyInput(game,'two','scout',{});
+ const p=game.players[0];game.monster.state='DESPAWNED';
+ p.x=229.1;p.z=12.8;p.location=UPPER;
+ applyInput(game,'one','engineer',{yaw:Math.PI/2,up:true});
+ for(let i=0;i<60&&p.location!==ATTIC;i++)tick(game,.05);
+ assert.equal(p.location,ATTIC);
+ applyInput(game,'one','engineer',{yaw:-Math.PI/2,up:true});
+ for(let i=0;i<70&&p.location!==UPPER;i++)tick(game,.05);
+ assert.equal(p.location,UPPER);
 });

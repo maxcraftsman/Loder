@@ -14,7 +14,7 @@ export function createStairwell(_THREE,scene,material,{startX=29,startY=0,endY=-
   const x=startX-(i+.5)*run/count,y=startY+direction*(i+.5)*step;
   addBox(x,y,z,run/count+.01,step,2.05,tread);
  }
- addBox(startX-run/2,endY-.05,z,5.1,.1,2.1,wall);
+ if(endY<startY)addBox(startX-run/2,endY-.05,z,5.1,.1,2.1,wall);
  addBox(startX+.5,startY-.12,z,1,.24,2.1,tread);
  addBox(startX-run-.4,endY-.12,z,.8,.24,2.1,tread);
  const rail=new THREE.MeshStandardMaterial({color:0x61564c,roughness:.55,metalness:.55});
@@ -28,13 +28,14 @@ export function createStairwell(_THREE,scene,material,{startX=29,startY=0,endY=-
 }
 export function stairVisualPosition(entity){
  const t=Math.max(0,Math.min(1,entity.stairsProgress??0));
- const startX=entity.stairsStartX??29,endX=entity.stairsEndX??24,startY=entity.stairsStartY??0,endY=entity.stairsEndY??-2.6;
+ const offsets=x=>x>=300?300:x>=200?200:x>=100?85:0;
+ const rawStart=entity.stairsStartX??29,rawEnd=entity.stairsEndX??24,startX=rawStart-offsets(rawStart),endX=rawEnd-offsets(rawEnd),startY=entity.stairsStartY??0,endY=entity.stairsEndY??-2.6;
  return{x:startX+(endX-startX)*t,y:startY+(endY-startY)*t,z:Number.isFinite(entity.stairsZ)?entity.stairsZ:7,yaw:entity.yaw??0};
 }
 export function visualPosition(entity){
  if(entity.location==='STAIRS')return stairVisualPosition(entity);
- const x=entity.x,location=entity.location||(x>=200&&x<300?'UPPER':x>=100&&x<200?'BASEMENT':'GROUND');
- const floors={GROUND:{offset:0,y:0},BASEMENT:{offset:85,y:-2.6},UPPER:{offset:200,y:3.2}};
+ const x=entity.x,location=entity.location||(x>=300&&x<400?'ATTIC':x>=200&&x<300?'UPPER':x>=100&&x<200?'BASEMENT':'GROUND');
+ const floors={GROUND:{offset:0,y:0},BASEMENT:{offset:85,y:-2.6},UPPER:{offset:200,y:3.2},ATTIC:{offset:300,y:6.4}};
  const floor=floors[location]||floors.GROUND;
  return{x:x-floor.offset,y:floor.y,z:entity.z,yaw:entity.yaw??0};
 }
