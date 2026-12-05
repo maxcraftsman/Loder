@@ -5,6 +5,7 @@ RUN npm install --omit=dev
 COPY server.js ./
 COPY src ./src
 COPY public ./public
+COPY models ./models
 COPY test ./test
 ENV NODE_ENV=production PORT=3000
 EXPOSE 3000

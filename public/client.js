@@ -2,7 +2,8 @@ import * as THREE from '/vendor/three.module.js';
 import { SnapshotBuffer } from './interpolation.mjs';
 import { createStairwell, visualPosition } from './stairs.js';
 import { applyWorldMaterials, meterUV } from './materials.js';
-import { createActor, animateActor } from './actors.js';
+import { createActor, createMonsterActor, animateActor } from './actors.js';
+import { GLTFLoader } from '/vendor/loaders/GLTFLoader.js';
 import { openResourceCache, cachedResource, readAssetRevision } from './resource-cache.mjs';
 import { prepareSoundBank, validSoundBank, createSoundscape, createSoundDirector, acousticGain } from './soundscape.mjs';
 import { createMouseLook } from './mouse-look.mjs';
@@ -105,11 +106,13 @@ function buildWorldB(){
 }
 await report(76,'Создание здания и двора…');
 buildWorldA();await report(80,'Создание подвала и лестницы…');buildWorldB();zoneB.position.set(-85,-2.6,0);const stairwell=createStairwell(THREE,scene,mats.stone);const stairMeshes=[];stairwell.traverse(o=>{if(o.isMesh)stairMeshes.push(o)});
+await report(83,'Загрузка модели монстра…');
+const monsterGLTF=await new GLTFLoader().loadAsync('/models/output.glb');
 await report(83,'Подготовка персонажей и предметов…');
 const dynamic=new THREE.Group();scene.add(dynamic);const players3d=new Map(),items3d=new Map(),windowBoards=new Map(),playerSnapshots=new Map(),itemSnapshots=new Map();const monsterSnapshots=new SnapshotBuffer(),localSnapshots=new SnapshotBuffer();let localSnapPending=false,cameraInitialized=false;
 const itemColors={doll:0xc69865,mirror:0x9ac5cb,candle:0xdfc772,book:0x704848};
 function makePlayer(p){const g=createActor(THREE,mats,false,p.role);dynamic.add(g);return g}
-function makeMonster(){const g=createActor(THREE,mats,true);dynamic.add(g);return g}
+function makeMonster(){const g=createMonsterActor(THREE,monsterGLTF);dynamic.add(g);return g}
 await report(84,'Подготовка звукового оформления…');
 const {value:soundBank,hit:soundCacheHit}=await cachedResource(resourceCache,'sound-bank',readAssetRevision('sound'),prepareSoundBank,validSoundBank);
 resourceCache?.close();

@@ -67,8 +67,39 @@ export function createActor(THREE,mats,monster=false,role='engineer'){
  const socket=new THREE.Object3D();socket.name='carry_socket';socket.position.set(.42,1.24,.25);rig.add(socket);
  root.userData.actor={rig,head,arms,legs,socket,phase:0,last:null,state:'',age:0,monster};return root;
 }
+export function createMonsterActor(THREE,gltf){
+ const root=new THREE.Group(),model=gltf.scene,skinnedMeshes=[];
+ model.traverse(object=>{
+  if(object.isSkinnedMesh)skinnedMeshes.push(object);
+ });
+ // The GLB contains LOD0 body/hair followed by four alternate LOD meshes.
+ for(const mesh of skinnedMeshes.slice(2)){mesh.parent?.remove(mesh);mesh.geometry?.dispose()}
+ model.traverse(object=>{if(object.isMesh){object.castShadow=true;object.receiveShadow=true}});
+ // The source model faces +Z; the game actor convention faces -Z.
+ model.rotation.y=Math.PI;
+ root.add(model);
+ const socket=new THREE.Object3D();socket.name='carry_socket';socket.position.set(.42,1.24,.25);root.add(socket);
+ const mixer=new THREE.AnimationMixer(model);
+ const findClip=suffix=>gltf.animations.find(clip=>clip.name.toLowerCase().endsWith(suffix.toLowerCase()));
+ const actions={};
+ for(const [name,suffix] of [['idle','Idle1'],['walk','walk'],['run','run_all']]){
+  const clip=findClip(suffix);if(clip)actions[name]=mixer.clipAction(clip);
+ }
+ root.userData.actor={monster:true,mixer,actions,currentAction:null,last:null,socket};
+ return root;
+}
 export function animateActor(actor,pose,dt){
  const a=actor.userData.actor;if(!a)return;
+ if(a.monster){
+  const dist=a.last?Math.hypot(pose.x-a.last.x,pose.z-a.last.z):0;
+  a.last={x:pose.x,z:pose.z};
+  const moving=dt>0&&dist/dt>.12;
+  const mode=['HUNT','RITUAL_RAGE','CARRY_TO_COCOON'].includes(pose.state)?'run':moving?'walk':'idle';
+  const next=a.actions[mode]||a.actions.idle||a.actions.walk||a.actions.run;
+  if(next&&next!==a.currentAction){a.currentAction?.fadeOut(.2);next.reset().fadeIn(.2).play();a.currentAction=next}
+  a.mixer.update(Math.max(0,dt));
+  return;
+ }
  const dist=a.last?Math.hypot(pose.x-a.last.x,pose.z-a.last.z):0,speed=dt>0&&dist<.8?Math.min(5,dist/dt):0;
  a.last={x:pose.x,z:pose.z};if(a.state!==pose.state){a.state=pose.state;a.age=0}else a.age+=dt;
  const mix=1-Math.exp(-12*dt),carry=pose.state==='CARRY_TO_COCOON',amount=speed>.12?Math.min(.85,speed*.22):0;
