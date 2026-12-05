@@ -89,7 +89,7 @@ function buildWorldA(){
   }
   // pump room squeaky floor plates, racks, shelves and closets.
   box(zoneA,25,.055,10.5,6,.035,3,mats.plate,false);
-  for(const [x,z] of [[10,22],[30.8,22.1]]){box(zoneA,x,1.1,z,1.7,2.2,1.1,mats.wood);box(zoneA,x,2.25,z,1.8,.1,1.2,mats.metal);for(const dx of [-.43,.43]){box(zoneA,x+dx,1.12,z-.565,.81,2.04,.035,mats.board,false,true,false);box(zoneA,x+dx*.32,1.18,z-.61,.07,.23,.065,mats.metal,false,true,false)}}
+  for(const [x,z] of [[10,22],[30.8,17.2]]){box(zoneA,x,1.1,z,1.7,2.2,1.1,mats.wood);box(zoneA,x,2.25,z,1.8,.1,1.2,mats.metal);for(const dx of [-.43,.43]){box(zoneA,x+dx,1.12,z-.565,.81,2.04,.035,mats.board,false,true,false);box(zoneA,x+dx*.32,1.18,z-.61,.07,.23,.065,mats.metal,false,true,false)}}
   for(const [x,z] of [[11,9],[15,12],[21,8],[29,12],[11,19],[15,21],[21,18],[29,20]]){for(const dx of [-.62,.62])for(const dz of [-.36,.36]){const leg=box(zoneA,x+dx,.44,z+dz,.09,.88,.09,mats.metal);leg.userData.raycastIgnore=true}const brace=box(zoneA,x,.21,z,1.27,.065,.08,mats.wood);brace.userData.raycastIgnore=true;const tabletop=box(zoneA,x,.93,z,1.45,.08,.95,mats.wood);tabletop.userData.raycastIgnore=true}
   // Overhead utility fixtures, without changing walkable routes.
   for(const [x,z] of [[9,16],[17,23],[19,16],[31,23]])box(zoneA,x,2.87,z,.55,.10,.4,mats.metal,false,true,false);
