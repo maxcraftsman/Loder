@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { GROUND, STAIRS, BASEMENT, beginTransition, advanceTransition, publicLocation } = require('../src/stairs');
+const { GROUND, STAIRS, BASEMENT, UPPER, beginTransition, advanceTransition, publicLocation } = require('../src/stairs');
 const { createGame, applyInput, tick, publicState, positionFree, collisionRects, movePlayer } = require('../src/game');
 
 test('ground-floor floor layers are split around the stairwell opening', () => {
@@ -53,7 +53,7 @@ test('public game state exposes location separately from life state', () => {
   assert.equal(view.players[0].location, STAIRS);
   assert.equal(view.players[0].state, 'FREE');
   assert.equal(view.players[0].stairsProgress, player.stairsProgress);
-  assert.deepEqual(publicLocation(player), { location: STAIRS, stairsProgress: player.stairsProgress, stairsZ: player.stairsZ });
+  assert.deepEqual(publicLocation(player), { location: STAIRS, stairsProgress: player.stairsProgress, stairsZ: player.stairsZ, stairsFrom: GROUND, stairsTo: BASEMENT, stairsLinkId: 'basement', stairsStartX: 29, stairsEndX: 109, stairsStartY: 0, stairsEndY: -2.6 });
 });
 
 test('reaching a landing cannot immediately retrigger the transition', () => {
@@ -80,7 +80,7 @@ test('reaching a landing cannot immediately retrigger the transition', () => {
 test('stairwell walls block player and monster-sized movement', () => {
   const game = createGame('STAIRS4', 'coop');
   const sideWalls = collisionRects(game).filter(rect => [23.6, 108.6].includes(rect[0]));
-  assert.equal(sideWalls.length, 4);
+  assert.equal(sideWalls.length, 6);
   assert.equal(positionFree(26, 5.85, game), false);
   assert.equal(positionFree(26, 8.15, game), false);
   assert.equal(positionFree(111, 5.85, game), false);
@@ -123,6 +123,46 @@ test('stair movement follows view direction and permits bounded lateral movement
  applyInput(game,'one','engineer',{up:true,yaw:-Math.PI/2});tick(game,.05);assert.ok(p.location===GROUND||p.stairsProgress<first);
 });
 test('upper stair opening cannot be crossed on the flat ground floor',()=>{
- const game=createGame('STAIRS6','coop');assert.equal(positionFree(26,7,game),false);
+ const game=createGame('STAIRS6','coop');assert.equal(positionFree(26,7,game),false);assert.equal(positionFree(26,21,game),false);
  assert.equal(positionFree(29,7,game),true);
+});
+
+
+test('upper stair link transitions between ground floor and upper floor', () => {
+  const entity = { x: 29, z: 21, location: GROUND };
+  assert.equal(beginTransition(entity, 1, 'upper'), true);
+  advanceTransition(entity, 1, 1.6, 1);
+  assert.equal(entity.location, STAIRS);
+  assert.equal(entity.stairsProgress, 0.32);
+  assert.equal(publicLocation(entity).stairsTo, UPPER);
+  advanceTransition(entity, 1, 3.4, 1);
+  assert.equal(entity.location, UPPER);
+  assert.equal(entity.x, 224);
+  assert.equal(entity.stairsProgress, null);
+  assert.equal(beginTransition(entity, -1, 'upper'), true);
+  advanceTransition(entity, -1, 3.2, 1);
+  advanceTransition(entity, -1, 3.2, 1);
+  assert.equal(entity.location, GROUND);
+  assert.equal(entity.x, 29);
+});
+
+test('player can enter and leave the upper staircase through normal movement', () => {
+  const game = createGame('UPPER-STAIR', 'coop');
+  applyInput(game, 'one', 'engineer', { yaw: Math.PI / 2, up: true });
+  const player = game.players[0];
+  player.x = 29.2;
+  player.z = 21;
+  player.yaw = Math.PI / 2;
+  game.monster.state = 'DESPAWNED';
+  for (let i = 0; i < 55 && player.location !== UPPER; i++) tick(game, 0.05);
+  assert.equal(player.location, UPPER);
+  assert.equal(player.x, 224);
+
+  applyInput(game, 'one', 'engineer', { yaw: -Math.PI / 2, up: true });
+  player.x = 224.2;
+  player.z = 21;
+  player.yaw = -Math.PI / 2;
+  for (let i = 0; i < 55 && player.location !== GROUND; i++) tick(game, 0.05);
+  assert.equal(player.location, GROUND);
+  assert.equal(player.x, 29);
 });
