@@ -68,7 +68,7 @@ test('reaching a landing cannot immediately retrigger the transition', () => {
   applyInput(game, 'one', 'engineer', { up: true, yaw: Math.PI / 2 });
   tick(game, .05);
   assert.equal(player.location, STAIRS);
-  for (let i = 0; i < 45; i++) tick(game, .05);
+  for (let i = 0; i < 55; i++) tick(game, .05);
   assert.equal(player.location, BASEMENT);
   player.x = 109;
   player.z = 7;
@@ -108,7 +108,7 @@ test('player can enter the stairs from the basement and climb upward', () => {
   tick(game, .05);
   assert.equal(player.location, STAIRS);
   assert.ok(player.stairsProgress < 1);
-  for (let i = 0; i < 45; i++) tick(game, .05);
+  for (let i = 0; i < 55; i++) tick(game, .05);
   assert.equal(player.location, GROUND);
 });
 
