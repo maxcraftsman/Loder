@@ -111,3 +111,24 @@ test('carrying monster routes to a free point beside the cocoon', () => {
   assert.equal(carried.state, 'COCOONED');
   assert.ok(cocoon.x === 102 || cocoon.x === 114);
 });
+
+
+test('monster world position remains continuous while traversing the stairwell', () => {
+  const game = joined(), monster = game.monster;
+  monster.x = 27; monster.z = 18; monster.location = 'GROUND'; monster.colliderRadius = .6;
+  const target = { x: 109, z: 7, location: 'BASEMENT' };
+  const visual = entity => entity.location === 'STAIRS'
+    ? { x: 29 - 5 * entity.stairsProgress, y: -2.6 * entity.stairsProgress, z: entity.stairsZ }
+    : { x: entity.x > 90 ? entity.x - 85 : entity.x, y: entity.x > 90 ? -2.6 : 0, z: entity.z };
+  let previous = visual(monster), reached = false, maxStep = 0;
+  for (let i = 0; i < 1200; i++) {
+    moveToward(monster, target, 3, .05, game);
+    const current = visual(monster), step = Math.hypot(current.x - previous.x, current.y - previous.y, current.z - previous.z);
+    maxStep = Math.max(maxStep, step);
+    assert.ok(step <= .7, `monster visual position jumped ${step.toFixed(3)}m in one 50ms tick`);
+    previous = current;
+    if (monster.location === 'BASEMENT') { reached = true; break; }
+  }
+  assert.ok(reached, 'monster should reach the basement through the stairwell');
+  assert.ok(maxStep <= .7, `unexpected visual movement spike: ${maxStep.toFixed(3)}m`);
+});

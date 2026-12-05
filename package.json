@@ -6,7 +6,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/game.test.js test/interactions.test.js test/interpolation.test.js test/navigation.test.js test/stairs.test.js test/release-regression.test.js test/mouse-look.test.mjs test/keyboard.test.mjs test/shortcut-lock.test.mjs test/materials.test.mjs test/monster-audio.test.mjs test/sky.test.mjs test/startup.test.mjs test/soundscape.test.mjs test/resource-cache.test.mjs test/touch-controls.test.mjs",
+    "test": "node --test test/game.test.js test/interactions.test.js test/interpolation.test.js test/navigation.test.js test/monster-actor.test.mjs test/rendering.test.mjs test/stairs.test.js test/release-regression.test.js test/mouse-look.test.mjs test/keyboard.test.mjs test/shortcut-lock.test.mjs test/materials.test.mjs test/monster-audio.test.mjs test/sky.test.mjs test/startup.test.mjs test/soundscape.test.mjs test/resource-cache.test.mjs test/touch-controls.test.mjs",
     "test:server": "node --test test/server.test.js test/rescue.integration.js",
     "test:integration": "node test/modes.integration.js",
     "benchmark": "node test/performance.benchmark.cjs"

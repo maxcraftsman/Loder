@@ -74,7 +74,14 @@ export function createMonsterActor(THREE,gltf){
  });
  // The GLB contains LOD0 body/hair followed by five alternate LOD meshes.
  for(const mesh of skinnedMeshes.slice(2)){mesh.parent?.remove(mesh);mesh.geometry?.dispose()}
- model.traverse(object=>{if(object.isMesh){object.castShadow=true;object.receiveShadow=true}});
+ model.traverse(object=>{
+  if(object.isMesh){
+   object.castShadow=!(object.material?.alphaTest>0); // Alpha-masked hair should not inject noisy shadow silhouettes.
+   object.receiveShadow=true;
+  }
+  // Animated bounds are not updated reliably by the source GLB; prevent frustum popping.
+  if(object.isSkinnedMesh)object.frustumCulled=false;
+ });
  // The source model faces +Z; the game actor convention faces -Z.
  model.rotation.y=Math.PI;
  root.add(model);
@@ -85,19 +92,29 @@ export function createMonsterActor(THREE,gltf){
  for(const [name,suffix] of [['idle','Idle1'],['walk','walk'],['run','run_all']]){
   const clip=findClip(suffix);if(clip)actions[name]=mixer.clipAction(clip);
  }
- root.userData.actor={monster:true,mixer,actions,currentAction:null,last:null,socket};
+ root.userData.actor={monster:true,mixer,actions,currentAction:null,currentMode:null,pendingMode:null,pendingTime:0,filteredSpeed:0,moving:false,last:null,socket};
  return root;
 }
 export function animateActor(actor,pose,dt){
  const a=actor.userData.actor;if(!a)return;
  if(a.monster){
-  const dist=a.last?Math.hypot(pose.x-a.last.x,pose.z-a.last.z):0;
+  const frameTime=Math.max(0,dt),dist=a.last?Math.hypot(pose.x-a.last.x,pose.z-a.last.z):0;
   a.last={x:pose.x,z:pose.z};
-  const moving=dt>0&&dist/dt>.12;
-  const mode=['HUNT','RITUAL_RAGE','CARRY_TO_COCOON'].includes(pose.state)?'run':moving?'walk':'idle';
-  const next=a.actions[mode]||a.actions.idle||a.actions.walk||a.actions.run;
-  if(next&&next!==a.currentAction){a.currentAction?.fadeOut(.2);next.reset().fadeIn(.2).play();a.currentAction=next}
-  a.mixer.update(Math.max(0,dt));
+  const rawSpeed=frameTime>0?dist/frameTime:0;
+  a.filteredSpeed+=(rawSpeed-a.filteredSpeed)*(1-Math.exp(-18*frameTime));
+  a.moving=a.moving?a.filteredSpeed>.08:a.filteredSpeed>.22;
+  const aggressive=['HUNT','RITUAL_RAGE','CARRY_TO_COCOON'].includes(pose.state);
+  const mode=a.moving?(aggressive?'run':'walk'):'idle';
+  if(mode!==a.currentMode){
+   if(a.pendingMode!==mode){a.pendingMode=mode;a.pendingTime=0}
+   a.pendingTime+=frameTime;
+   if(!a.currentAction||a.pendingTime>=.16){
+    const next=a.actions[mode]||a.actions.idle||a.actions.walk||a.actions.run;
+    if(next&&next!==a.currentAction){a.currentAction?.fadeOut(.18);next.reset().fadeIn(.18).play();a.currentAction=next}
+    a.currentMode=mode;a.pendingMode=null;a.pendingTime=0;
+   }
+  }else{a.pendingMode=null;a.pendingTime=0}
+  a.mixer.update(frameTime);
   return;
  }
  const dist=a.last?Math.hypot(pose.x-a.last.x,pose.z-a.last.z):0,speed=dt>0&&dist<.8?Math.min(5,dist/dt):0;

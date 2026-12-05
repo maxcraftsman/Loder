@@ -17,7 +17,7 @@ export async function prepareGame(report=async()=>{}){
 let resourcesReady=false;
 await report(47,'Инициализация WebGL…');
 const canvas=document.querySelector('#world');
-const renderOptions=new URLSearchParams(location.search),mobile=prefersTouch(renderOptions),qualityProfiles={low:{antialias:false,shadow:512,shadowInterval:200},medium:{antialias:false,shadow:1024,shadowInterval:100},high:{antialias:true,shadow:2048,shadowInterval:50}},profileName=Object.hasOwn(qualityProfiles,renderOptions.get('graphics'))?renderOptions.get('graphics'):(mobile?'low':'medium'),graphicsProfile=qualityProfiles[profileName],shadowMapSize=Math.max(256,Math.min(4096,Number(renderOptions.get('shadow'))||graphicsProfile.shadow)),renderer=new THREE.WebGLRenderer({canvas,antialias:renderOptions.has('aa')?renderOptions.get('aa')==='1':graphicsProfile.antialias,powerPreference:'high-performance'});
+const renderOptions=new URLSearchParams(location.search),mobile=prefersTouch(renderOptions),qualityProfiles={low:{antialias:false,shadow:512,shadowInterval:100},medium:{antialias:false,shadow:1024,shadowInterval:50},high:{antialias:true,shadow:2048,shadowInterval:33}},profileName=Object.hasOwn(qualityProfiles,renderOptions.get('graphics'))?renderOptions.get('graphics'):(mobile?'low':'medium'),graphicsProfile=qualityProfiles[profileName],shadowMapSize=Math.max(256,Math.min(4096,Number(renderOptions.get('shadow'))||graphicsProfile.shadow)),renderer=new THREE.WebGLRenderer({canvas,antialias:renderOptions.has('aa')?renderOptions.get('aa')==='1':graphicsProfile.antialias,powerPreference:'high-performance'});
 renderer.setPixelRatio(1);renderer.shadowMap.enabled=renderOptions.has('shadows')?renderOptions.get('shadows')!=='0':!(mobile&&profileName==='low');renderer.shadowMap.autoUpdate=false;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;
 document.body.classList.toggle('touch-mode',mobile);
 document.querySelector('#touch-menu-tip').hidden=!mobile;
@@ -27,8 +27,9 @@ const scene=new THREE.Scene();scene.background=new THREE.Color(0x170d21);scene.f
 const otherworldSky=createOtherworldSky(THREE,profileName);scene.add(otherworldSky);
 const camera=new THREE.PerspectiveCamera(74,1,.08,100);camera.rotation.order='YXZ';
 const hemi=new THREE.HemisphereLight(0xa0b2b7,0x3b423a,.85);scene.add(hemi);
-const moon=new THREE.DirectionalLight(0xa7b8c1,1.65);moon.position.set(-12,24,5);moon.castShadow=true;moon.shadow.mapSize.set(shadowMapSize,shadowMapSize);moon.shadow.camera.left=-50;moon.shadow.camera.right=50;moon.shadow.camera.top=50;moon.shadow.camera.bottom=-50;scene.add(moon);
-const flashlight=new THREE.SpotLight(0xe3ebec,80,23,Math.PI/5.5,.82,1.45);flashlight.castShadow=true;flashlight.shadow.mapSize.set(Math.min(shadowMapSize,1024),Math.min(shadowMapSize,1024));scene.add(flashlight);scene.add(flashlight.target);
+const moon=new THREE.DirectionalLight(0xa7b8c1,1.65);moon.position.set(8,24,20);moon.target.position.set(20,0,15);moon.castShadow=true;moon.shadow.mapSize.set(shadowMapSize,shadowMapSize);moon.shadow.camera.left=-24;moon.shadow.camera.right=24;moon.shadow.camera.top=24;moon.shadow.camera.bottom=-24;moon.shadow.camera.near=.1;moon.shadow.camera.far=80;moon.shadow.camera.updateProjectionMatrix();moon.shadow.bias=-.00015;moon.shadow.normalBias=.025;moon.shadow.radius=3;scene.add(moon,moon.target);
+// The flashlight follows the camera every frame; its shadow camera caused temporal shadow popping.
+const flashlight=new THREE.SpotLight(0xe3ebec,80,23,Math.PI/5.5,.82,1.45);flashlight.castShadow=false;scene.add(flashlight);scene.add(flashlight.target);
 const indoorLight=new THREE.PointLight(0xc4d5bd,19,13,2);indoorLight.position.set(25,2.7,10);scene.add(indoorLight);
 const skyIndoorHemi=new THREE.Color(0xa0b2b7),skyOutdoorHemi=new THREE.Color(0xa898c4),skyIndoorMoon=new THREE.Color(0xa7b8c1),skyOutdoorMoon=new THREE.Color(0xba9bdb),skyIndoorFog=new THREE.Color(0x151b1c),skyOutdoorFog=new THREE.Color(0x281335),skyBasementFog=new THREE.Color(0x101416);let exteriorTint=0;
 const mats={grass:new THREE.MeshStandardMaterial({color:0x303e34,roughness:1}),ground:new THREE.MeshStandardMaterial({color:0x302d27,roughness:.93}),wall:new THREE.MeshStandardMaterial({color:0x5a5146,roughness:.95}),inner:new THREE.MeshStandardMaterial({color:0x45423a,roughness:.92}),ceiling:new THREE.MeshStandardMaterial({color:0x4c534e,roughness:.96}),plate:new THREE.MeshStandardMaterial({color:0x515952,roughness:.85,metalness:.45}),wood:new THREE.MeshStandardMaterial({color:0x49372a,roughness:.86}),metal:new THREE.MeshStandardMaterial({color:0x444a47,metalness:.65,roughness:.55}),board:new THREE.MeshStandardMaterial({color:0x79583a,roughness:.9}),stone:new THREE.MeshStandardMaterial({color:0x54554d,roughness:.92}),cloth:new THREE.MeshStandardMaterial({color:0x252a27,roughness:.9}),item:new THREE.MeshStandardMaterial({color:0xc4a96e,emissive:0x38230c,roughness:.5}),monster:new THREE.MeshStandardMaterial({color:0x171818,roughness:.6}),red:new THREE.MeshStandardMaterial({color:0xc63024,emissive:0x78120d,emissiveIntensity:2}),goldGlow:new THREE.MeshStandardMaterial({color:0x9b7938,emissive:0xa57925,emissiveIntensity:1.5})};
@@ -36,7 +37,7 @@ await report(49,'Проверка кэша ресурсов…');
 const resourceCache=await openResourceCache();
 await report(50,'Подготовка текстур…');
 await applyWorldMaterials(THREE,mats,profileName,renderer.capabilities.getMaxAnisotropy(),(done,total,name,hit)=>report(50+done/total*25,(hit?'Текстуры из кэша: ':'Генерация текстур: ')+done+' / '+total),resourceCache,readAssetRevision('material'));
-const zoneA=new THREE.Group(),zoneB=new THREE.Group();scene.add(zoneA,zoneB);zoneB.visible=false;const staticMeshes=new Map([[zoneA,[]],[zoneB,[]]]),ITEM_TYPES=['doll','mirror','candle','book'],raycastHits=[],aimCenter=new THREE.Vector2(0,0),boxGeometries=new Map(),cylinderGeometries=new Map(),bushGeometry=new THREE.IcosahedronGeometry(1,1),bushMaterials=[0x263a2e,0x304333,0x374435].map(color=>new THREE.MeshStandardMaterial({color,roughness:1})),cocoonWireMaterial=new THREE.MeshStandardMaterial({color:0x77766c,metalness:.7,roughness:.38});const keyboard=createKeyboard(),touchInput=createTouchInput();let touchBindings=null;let nextShadowRefresh=0;let gameState=null,myId=null,myRole='engineer',gameMode='solo',socket=null,locked=false,yaw=0,pitch=0,keys={},leftMouse=false,lastSend=0,aimInfo='';
+const zoneA=new THREE.Group(),zoneB=new THREE.Group();scene.add(zoneA,zoneB);const staticMeshes=new Map([[zoneA,[]],[zoneB,[]]]),ITEM_TYPES=['doll','mirror','candle','book'],raycastHits=[],aimCenter=new THREE.Vector2(0,0),boxGeometries=new Map(),cylinderGeometries=new Map(),bushGeometry=new THREE.IcosahedronGeometry(1,1),bushMaterials=[0x263a2e,0x304333,0x374435].map(color=>new THREE.MeshStandardMaterial({color,roughness:1})),cocoonWireMaterial=new THREE.MeshStandardMaterial({color:0x77766c,metalness:.7,roughness:.38});const keyboard=createKeyboard(),touchInput=createTouchInput();let touchBindings=null;let nextShadowRefresh=0,activeEnvironment=null;let gameState=null,myId=null,myRole='engineer',gameMode='solo',socket=null,locked=false,yaw=0,pitch=0,keys={},leftMouse=false,lastSend=0,aimInfo='';
 const diagnosticsEnabled=renderOptions.get('debug')==='1',benchmarkMode=renderOptions.get('benchmark')==='1',diagnosticPanel=document.querySelector('#diagnostics'),frameSamples=[],syncSamples=[],messageTimes=[],gpuPendingQueries=[],gpuFrameTimes=[];let previousFrame=0,lastDiagnosticUpdate=0,raycastCount=0,lastRaycastCount=0,lastResourceScan=0,benchmarkInitialized=false,gpuTimerExtension=null,lastRaycastAt=0;
 if(diagnosticsEnabled)diagnosticPanel.classList.remove('hidden');
 if(renderOptions.has('aa')||renderOptions.has('shadows')||renderOptions.has('shadow')||renderOptions.has('graphics'))console.info(`[graphics] profile=${renderOptions.get('graphics')||'custom'} antialias=${renderOptions.has('aa')?renderOptions.get('aa')==='1':graphicsProfile.antialias} shadows=${renderer.shadowMap.enabled} shadowMap=${shadowMapSize} DPR=${renderer.getPixelRatio()}`);
@@ -181,15 +182,15 @@ function syncState(s){
  if(benchmarkMode&&benchmarkInitialized)return;
  const syncStart=diagnosticsEnabled?performance.now():0,receivedAt=performance.now();gameState=s;
  const local=s.players.find(p=>p.id===myId);if(!local)return;
- const zone=floorOf(local),basement=zone==='BASEMENT',onStairs=zone==='STAIRS',showA=!basement||onStairs,showB=basement||onStairs;
+ const zone=floorOf(local),basement=zone==='BASEMENT',onStairs=zone==='STAIRS';
  const renderPose=worldPose(local),previous=localSnapshots.samples[localSnapshots.samples.length-1];
  if(!previous||Math.hypot(previous.x-renderPose.x,previous.y-renderPose.y,previous.z-renderPose.z)>3)localSnapPending=true;
  localSnapshots.push(renderPose,receivedAt,local.state);
  if(!cameraInitialized){yaw=local.yaw??0;pitch=local.pitch??0;cameraInitialized=true}
  if(localLife!==local.state){if(local.state!=='FREE'){keyboard.clear();keys={};leftMouse=false;touchBindings?.clear()}localLife=local.state}
  if(mobile){document.querySelector('#touch-controls').classList.toggle('inactive',local.state!=='FREE'||['VICTORY','DEFEAT'].includes(s.status));setText('#touch-tool',local.role==='engineer'?'РЕМОНТ':'ДИКТОФОН')}
- if(zoneA.visible!==showA||zoneB.visible!==showB){
-  zoneA.visible=showA;zoneB.visible=showB;scene.fog.density=basement?.027:.020;
+ if(activeEnvironment!==zone){
+  activeEnvironment=zone;scene.fog.density=basement?.027:.020;
   scene.background.set(basement?0x101416:0x170d21);hemi.intensity=basement?.61:.85;
   indoorLight.position.set(basement?23:25,basement?-.65:2.7,basement?11:10);nextShadowRefresh=0;
  }
@@ -392,7 +393,8 @@ try{
  for(const [object,value] of cullState)object.frustumCulled=value;
  renderer.setRenderTarget(previousTarget);warmTarget.dispose();
  camera.position.copy(savedPosition);camera.rotation.copy(savedRotation);camera.aspect=savedAspect;camera.updateProjectionMatrix();
- zoneA.visible=true;zoneB.visible=false;otherworldSky.visible=true;
+ // Keep both floors rendered: the basement must be visible through the stairwell opening.
+ zoneA.visible=true;zoneB.visible=true;otherworldSky.visible=true;
  for(const model of players3d.values())model.visible=false;
  for(const model of items3d.values())model.visible=false;
  monsterMesh.visible=false;nextShadowRefresh=0;
