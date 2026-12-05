@@ -136,7 +136,7 @@ function buildWorldC(){
   // Children's room.
   box(zoneC,227,.12,10,2.3,.24,3.1,mats.wood);box(zoneC,227,.38,10,2.15,.32,2.9,mats.cloth);
   for(const [x,z] of [[224,10],[230.5,10],[230,8.5]]){const toy=new THREE.Mesh(new THREE.SphereGeometry(.22,8,7),mats.item);toy.position.set(x,.25,z);zoneC.add(toy)}
-  box(zoneC,229,.75,7.5,1.1,1.5,.5,mats.wood);
+  box(zoneC,223,.75,7.5,1.1,1.5,.5,mats.wood);
   // Bathroom and wardrobe.
   box(zoneC,221.4,.35,20.2,2.8,.7,1.25,mats.plate);box(zoneC,221.4,.72,20.2,2.55,.12,1.05,mats.inner);
   cylinder(zoneC,221.2,.22,22.2,.34,.34,.42,mats.plate,12);box(zoneC,221.2,.48,22.2,.72,.16,.78,mats.plate);

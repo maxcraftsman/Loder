@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { GROUND, STAIRS, BASEMENT, UPPER, ATTIC, nextStairLink, beginTransition, advanceTransition, publicLocation } = require('../src/stairs');
-const { createGame, applyInput, tick, publicState, positionFree, collisionRects, movePlayer } = require('../src/game');
+const { createGame, applyInput, tick, publicState, positionFree, collisionRects, movePlayer, nextWaypoint } = require('../src/game');
 
 test('ground-floor floor layers are split around the stairwell opening', () => {
   const client = fs.readFileSync(path.join(__dirname, '..', 'public', 'client.js'), 'utf8');
@@ -203,4 +203,13 @@ test('attic transition is driven by authoritative player movement',()=>{
  applyInput(game,'one','engineer',{yaw:-Math.PI/2,up:true});
  for(let i=0;i<70&&p.location!==UPPER;i++)tick(game,.05);
  assert.equal(p.location,UPPER);
+});
+
+test('all room reference points are reachable from every stair landing on their floor',()=>{
+ const layout=require('../public/house-layout.json'),game=createGame('WORLD01-REACH');
+ const landings={ground:[[29,7],[29,22]],basement:[[109,7]],upper:[[224,22],[229,12.8]],attic:[[324,12.8]]};
+ for(const [floor,plan] of Object.entries(layout))for(const [sx,sz] of landings[floor])for(const [name,x,z] of plan.rooms){
+  assert.ok(nextWaypoint(game,{x:sx,z:sz},{x,z}),floor+': '+name+' from '+sx+','+sz);
+  assert.ok(nextWaypoint(game,{x,z},{x:sx,z:sz}),floor+': '+name+' to '+sx+','+sz);
+ }
 });
