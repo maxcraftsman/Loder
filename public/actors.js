@@ -100,7 +100,7 @@ export function animateActor(actor,pose,dt){
  if(a.monster){
   const frameTime=Math.max(0,dt),dist=a.last?Math.hypot(pose.x-a.last.x,pose.z-a.last.z):0;
   a.last={x:pose.x,z:pose.z};
-  const rawSpeed=frameTime>0?dist/frameTime:0;
+  const rawSpeed=frameTime>0?Math.min(3.5,dist/frameTime):0;
   a.filteredSpeed+=(rawSpeed-a.filteredSpeed)*(1-Math.exp(-18*frameTime));
   a.moving=a.moving?a.filteredSpeed>.08:a.filteredSpeed>.22;
   const aggressive=['HUNT','RITUAL_RAGE','CARRY_TO_COCOON'].includes(pose.state);
