@@ -134,12 +134,12 @@ function buildWorldC(){
   box(zoneC,213,.12,20,2.6,.24,3.3,mats.wood);box(zoneC,213,.38,20,2.4,.32,3.05,mats.cloth);
   box(zoneC,216,.75,18.2,.85,1.5,.45,mats.wood);
   // Children's room.
-  box(zoneC,227,.12,10,2.3,.24,3.1,mats.wood);box(zoneC,227,.38,10,2.15,.32,2.9,mats.cloth);
+  box(zoneC,226,.12,7.8,3.1,.24,2.3,mats.wood);box(zoneC,226,.38,7.8,2.9,.32,2.15,mats.cloth);
   for(const [x,z] of [[224,10],[230.5,10],[230,8.5]]){const toy=new THREE.Mesh(new THREE.SphereGeometry(.22,8,7),mats.item);toy.position.set(x,.25,z);zoneC.add(toy)}
   box(zoneC,223,.75,7.5,1.1,1.5,.5,mats.wood);
   // Bathroom and wardrobe.
-  box(zoneC,221.4,.35,20.2,2.8,.7,1.25,mats.plate);box(zoneC,221.4,.72,20.2,2.55,.12,1.05,mats.inner);
-  cylinder(zoneC,221.2,.22,22.2,.34,.34,.42,mats.plate,12);box(zoneC,221.2,.48,22.2,.72,.16,.78,mats.plate);
+  box(zoneC,221,.35,21.5,1.25,.7,2.8,mats.plate);box(zoneC,221,.72,21.5,1.05,.12,2.55,mats.inner);
+  cylinder(zoneC,221.3,.22,16.3,.34,.34,.42,mats.plate,12);box(zoneC,221.3,.48,16.3,.72,.16,.78,mats.plate);
   box(zoneC,229,.9,19.5,1.25,1.8,.75,mats.wood);box(zoneC,230.5,.9,22.7,1.25,1.8,.75,mats.wood);
   // Family photographs and simple ceiling fixtures.
   for(const [x,z] of [[210,6.3],[230,6.3],[210,23.7],[230,23.7]]){box(zoneC,x,2.05,z,.7,.55,.08,mats.wood);box(zoneC,x,2.05,z-.05,.56,.41,.035,mats.goldGlow)}

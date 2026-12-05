@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { GROUND, STAIRS, BASEMENT, UPPER, ATTIC, nextStairLink, beginTransition, advanceTransition, publicLocation } = require('../src/stairs');
-const { createGame, applyInput, tick, publicState, positionFree, collisionRects, movePlayer, nextWaypoint } = require('../src/game');
+const { createGame, applyInput, tick, publicState, positionFree, collisionRects, movePlayer, nextWaypoint, moveToward } = require('../src/game');
 
 test('ground-floor floor layers are split around the stairwell opening', () => {
   const client = fs.readFileSync(path.join(__dirname, '..', 'public', 'client.js'), 'utf8');
@@ -211,5 +211,21 @@ test('all room reference points are reachable from every stair landing on their 
  for(const [floor,plan] of Object.entries(layout))for(const [sx,sz] of landings[floor])for(const [name,x,z] of plan.rooms){
   assert.ok(nextWaypoint(game,{x:sx,z:sz},{x,z}),floor+': '+name+' from '+sx+','+sz);
   assert.ok(nextWaypoint(game,{x,z},{x:sx,z:sz}),floor+': '+name+' to '+sx+','+sz);
+ }
+});
+
+test('player and monster sized navigation can traverse basement to attic and back',()=>{
+ const game=createGame('WORLD01-CROSS');
+ for(const colliderRadius of [.32,.6])for(const [start,target] of [
+  [{x:109,z:7,location:BASEMENT},{x:315,z:20,location:ATTIC}],
+  [{x:324,z:12.8,location:ATTIC},{x:108,z:11,location:BASEMENT}]
+ ]){
+  const entity={...start,colliderRadius};
+  let reached=false;
+  for(let i=0;i<1800;i++){
+   moveToward(entity,target,2.6,.05,game);
+   if(entity.location===target.location&&Math.hypot(entity.x-target.x,entity.z-target.z)<.55){reached=true;break}
+  }
+  assert.ok(reached,start.location+' to '+target.location+' with radius '+colliderRadius);
  }
 });
