@@ -5,7 +5,7 @@ const GROUND_ENTRY=Object.freeze({x:29,z:7}),BASEMENT_ENTRY=Object.freeze({x:109
 const STAIR_LENGTH=5,STAIR_HALF_WIDTH=.92;
 const STAIR_LINKS=Object.freeze({
  basement:Object.freeze({id:'basement',from:GROUND,to:BASEMENT,entryFrom:GROUND_ENTRY,entryTo:BASEMENT_ENTRY,heightFrom:0,heightTo:-2.6,centerZ:7}),
- upper:Object.freeze({id:'upper',from:GROUND,to:UPPER,entryFrom:Object.freeze({x:29,z:21}),entryTo:Object.freeze({x:224,z:21}),heightFrom:0,heightTo:3.2,centerZ:21}),
+ upper:Object.freeze({id:'upper',from:GROUND,to:UPPER,entryFrom:Object.freeze({x:29,z:22}),entryTo:Object.freeze({x:224,z:22}),heightFrom:0,heightTo:3.2,centerZ:22}),
  attic:Object.freeze({id:'attic',from:UPPER,to:ATTIC,entryFrom:Object.freeze({x:229,z:12.8}),entryTo:Object.freeze({x:324,z:12.8}),heightFrom:3.2,heightTo:6.4,centerZ:12.8})
 });
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));

@@ -11,8 +11,8 @@ test('ground-floor floor layers are split around the stairwell opening', () => {
   const basementWorld = client.slice(client.indexOf('function buildWorldB()'), client.indexOf('function buildWorldC()'));
   assert.match(groundWorld, /floor\(zoneA,11\.5,15,23,30,mats\.grass\)/);
   assert.match(groundWorld, /floor\(zoneA,26\.5,2\.5,7,5,mats\.grass\)/);
-  assert.match(groundWorld, /floor\(zoneA,26\.125,14\.45,4\.25,10\.9,mats\.grass\)/);
-  assert.match(groundWorld, /floor\(zoneA,26\.125,14\.45,4\.25,10\.9,mats\.ground,-\.1\)/);
+  assert.match(groundWorld, /floor\(zoneA,26\.125,14\.95,4\.25,11\.9,mats\.grass\)/);
+  assert.match(groundWorld, /floor\(zoneA,26\.125,14\.95,4\.25,11\.9,mats\.ground,-\.1\)/);
   assert.match(basementWorld, /floor\(zoneB,108,8,16,16,mats\.stone\)/);
 });
 
@@ -123,13 +123,13 @@ test('stair movement follows view direction and permits bounded lateral movement
  applyInput(game,'one','engineer',{up:true,yaw:-Math.PI/2});tick(game,.05);assert.ok(p.location===GROUND||p.stairsProgress<first);
 });
 test('upper stair opening cannot be crossed on the flat ground floor',()=>{
- const game=createGame('STAIRS6','coop');assert.equal(positionFree(26,7,game),false);assert.equal(positionFree(26,21,game),false);
+ const game=createGame('STAIRS6','coop');assert.equal(positionFree(26,7,game),false);assert.equal(positionFree(26,22,game),false);
  assert.equal(positionFree(29,7,game),true);
 });
 
 
 test('upper stair link transitions between ground floor and upper floor', () => {
-  const entity = { x: 29, z: 21, location: GROUND };
+  const entity = { x: 29, z: 22, location: GROUND };
   assert.equal(beginTransition(entity, 1, 'upper'), true);
   advanceTransition(entity, 1, 1.6, 1);
   assert.equal(entity.location, STAIRS);
@@ -151,7 +151,7 @@ test('player can enter and leave the upper staircase through normal movement', (
   applyInput(game, 'one', 'engineer', { yaw: Math.PI / 2, up: true });
   const player = game.players[0];
   player.x = 29.2;
-  player.z = 21;
+  player.z = 22;
   player.yaw = Math.PI / 2;
   game.monster.state = 'DESPAWNED';
   for (let i = 0; i < 55 && player.location !== UPPER; i++) tick(game, 0.05);
@@ -160,7 +160,7 @@ test('player can enter and leave the upper staircase through normal movement', (
 
   applyInput(game, 'one', 'engineer', { yaw: -Math.PI / 2, up: true });
   player.x = 224.2;
-  player.z = 21;
+  player.z = 22;
   player.yaw = -Math.PI / 2;
   for (let i = 0; i < 55 && player.location !== GROUND; i++) tick(game, 0.05);
   assert.equal(player.location, GROUND);
