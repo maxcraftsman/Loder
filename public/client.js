@@ -211,7 +211,7 @@ document.querySelector('#join').addEventListener('click',menuSound);
 document.addEventListener('pointerdown',e=>{if(e.target!==soundButton&&myId&&!soundscape.ready)void enableGameSound()},{capture:true});
 document.addEventListener('keydown',e=>{if(e.target!==soundButton&&myId&&!soundscape.ready)void enableGameSound()},{capture:true});
 function makeItem(type){const g=new THREE.Group();const mat=new THREE.MeshStandardMaterial({color:itemColors[type]||0xc5aa70,emissive:itemColors[type]||0xc5aa70,emissiveIntensity:.17,metalness:type==='mirror'?.75:.1,roughness:.35});if(type==='mirror'){const frame=new THREE.Mesh(new THREE.TorusGeometry(.22,.045,7,20),mats.goldGlow);g.add(frame);const glass=new THREE.Mesh(new THREE.CircleGeometry(.19,20),mat);glass.position.z=.01;g.add(glass)}else if(type==='candle'){cylinder(g,0,.15,0,.09,.12,.3,mat,9);const flame=new THREE.Mesh(new THREE.ConeGeometry(.055,.18,7),new THREE.MeshBasicMaterial({color:0xffbd5b}));flame.position.y=.39;g.add(flame)}else if(type==='book'){box(g,0,.1,0,.3,.22,.23,mat,true,true,false);box(g,0,.1,-.12,.32,.24,.035,mats.goldGlow,true,true,false)}else{const head=new THREE.Mesh(new THREE.SphereGeometry(.11,9,8),mat);head.position.y=.26;g.add(head);cylinder(g,0,.08,0,.14,.08,.28,mat,8)}g.userData.type=type;dynamic.add(g);return g}
-function updateWindowBoards(s){for(const w of s.windows){let g=windowBoards.get(w.id);if(!g){g=new THREE.Group();g.userData.aimTarget=true;dynamic.add(g);windowBoards.set(w.id,g);const meta={north:[13,6,'z'],east:[32,10.5,'x'],south:[25,24,'z'],west:[8,19.5,'x']}[w.id],horizontal=meta[2]==='z',target=new THREE.Mesh(new THREE.BoxGeometry(horizontal?1.45:.16,1.35,horizontal?.16:1.45),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));target.position.set(meta[0],1.45,meta[1]);target.userData.raycastIgnore=true;g.add(target);for(let i=0;i<2;i++){const board=new THREE.Mesh(new THREE.BoxGeometry(horizontal?1.45:.13,.13,horizontal?.13:1.45),mats.board);board.position.set(meta[0],.95+i*.45,meta[1]);board.castShadow=true;board.visible=false;g.add(board)}}g.visible=floorOf(w)===floorOf(gameState?.players.find(p=>p.id===myId));g.position.x=w.x>90?-85:0;if(g.children[1].visible!==(w.hp>0)){g.children[1].visible=w.hp>0;nextShadowRefresh=0}if(g.children[2].visible!==(w.hp>1)){g.children[2].visible=w.hp>1;nextShadowRefresh=0}}}
+function updateWindowBoards(s){for(const w of s.windows){let g=windowBoards.get(w.id);if(!g){g=new THREE.Group();g.userData.aimTarget=true;dynamic.add(g);windowBoards.set(w.id,g);const meta={north:[13,6,'z'],east:[32,10.5,'x'],south:[25,24,'z'],west:[8,19.5,'x']}[w.id],horizontal=meta[2]==='z',target=new THREE.Mesh(new THREE.BoxGeometry(horizontal?1.45:.16,1.35,horizontal?.16:1.45),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));target.position.set(meta[0],1.45,meta[1]);target.userData.raycastIgnore=true;g.add(target);for(let i=0;i<2;i++){const board=new THREE.Mesh(new THREE.BoxGeometry(horizontal?1.45:.13,.13,horizontal?.13:1.45),mats.board);board.position.set(meta[0],.95+i*.45,meta[1]);board.castShadow=true;board.visible=false;g.add(board)}}const local=gameState?.players.find(p=>p.id===myId);g.visible=floorOf(w)===(local?floorOf(local):'GROUND');g.position.x=w.x>90?-85:0;if(g.children[1].visible!==(w.hp>0)){g.children[1].visible=w.hp>0;nextShadowRefresh=0}if(g.children[2].visible!==(w.hp>1)){g.children[2].visible=w.hp>1;nextShadowRefresh=0}}}
 const rescueStations=[[102,14],[114,14]],rescueModels=[];
 for(const [x,z] of rescueStations){
  const group=new THREE.Group();group.position.set(x,0,z);zoneB.add(group);
@@ -345,7 +345,8 @@ function sendInput(){if(benchmarkMode||!socket||socket.readyState!==1||['VICTORY
 let previousRenderTime=performance.now();
 const cameraRay=new THREE.Raycaster(),carryOrigin=new THREE.Vector3(),carryDirection=new THREE.Vector3(),carryBest=new THREE.Vector3();
 const cameraTarget=new THREE.Vector3(),lightDirection=new THREE.Vector3(),socketPosition=new THREE.Vector3();
-function carriedCamera(monster,zone){
+function carriedCamera(monster,local){
+ const zone=floorOf(local);
  carryOrigin.set(monster.x,monster.y+1.46,monster.z);
  const blockers=[...(zoneGroups[zone]?staticMeshes.get(zoneGroups[zone]):[]),...stairMeshes];
  if(zone==='STAIRS'){for(const floor of [local.stairsFrom,local.stairsTo])if(zoneGroups[floor])blockers.push(...staticMeshes.get(zoneGroups[floor]))}
@@ -372,7 +373,7 @@ function updateVisuals(now,dt){
  }
  const height=local.state==='COCOONED'?.95:(mobile?touchInput.snapshot(now).crouch:keys.crouch)?.9:1.62;
  eyeHeight+=(height-eyeHeight)*(1-Math.exp(-15*dt));
- if(local.state==='CARRIED')carriedCamera(monster,floorOf(local));
+ if(local.state==='CARRIED')carriedCamera(monster,local);
  else cameraTarget.set(localPose.x,localPose.y+eyeHeight,localPose.z);
  camera.position.copy(cameraTarget);localSnapPending=false;
  camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld(true);
