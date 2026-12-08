@@ -37,7 +37,7 @@ await report(49,'Проверка кэша ресурсов…');
 const resourceCache=await openResourceCache();
 await report(50,'Подготовка текстур…');
 await applyWorldMaterials(THREE,mats,profileName,renderer.capabilities.getMaxAnisotropy(),(done,total,name,hit)=>report(50+done/total*25,(hit?'Текстуры из кэша: ':'Генерация текстур: ')+done+' / '+total),resourceCache,readAssetRevision('material'));
-const zoneA=new THREE.Group(),zoneB=new THREE.Group();scene.add(zoneA,zoneB);const staticMeshes=new Map([[zoneA,[]],[zoneB,[]]]),ITEM_TYPES=['doll','mirror','candle','book'],raycastHits=[],aimCenter=new THREE.Vector2(0,0),boxGeometries=new Map(),cylinderGeometries=new Map(),bushGeometry=new THREE.IcosahedronGeometry(1,1),bushMaterials=[0x263a2e,0x304333,0x374435].map(color=>new THREE.MeshStandardMaterial({color,roughness:1})),cocoonWireMaterial=new THREE.MeshStandardMaterial({color:0x77766c,metalness:.7,roughness:.38});const keyboard=createKeyboard(),touchInput=createTouchInput();let touchBindings=null;let nextShadowRefresh=0,activeEnvironment=null;let gameState=null,myId=null,myRole='engineer',gameMode='solo',socket=null,locked=false,yaw=0,pitch=0,keys={},leftMouse=false,lastSend=0,aimInfo='';
+const zoneA=new THREE.Group(),zoneB=new THREE.Group(),zoneC=new THREE.Group(),zoneD=new THREE.Group();scene.add(zoneA,zoneB,zoneC,zoneD);const staticMeshes=new Map([[zoneA,[]],[zoneB,[]],[zoneC,[]],[zoneD,[]]]),zoneGroups={GROUND:zoneA,BASEMENT:zoneB,UPPER:zoneC,ATTIC:zoneD},ITEM_TYPES=['doll','mirror','candle','book'],raycastHits=[],aimCenter=new THREE.Vector2(0,0),boxGeometries=new Map(),cylinderGeometries=new Map(),bushGeometry=new THREE.IcosahedronGeometry(1,1),bushMaterials=[0x263a2e,0x304333,0x374435].map(color=>new THREE.MeshStandardMaterial({color,roughness:1})),cocoonWireMaterial=new THREE.MeshStandardMaterial({color:0x77766c,metalness:.7,roughness:.38});const keyboard=createKeyboard(),touchInput=createTouchInput();let touchBindings=null;let nextShadowRefresh=0,activeEnvironment=null;let gameState=null,myId=null,myRole='engineer',gameMode='solo',socket=null,locked=false,yaw=0,pitch=0,keys={},leftMouse=false,lastSend=0,aimInfo='';
 const diagnosticsEnabled=renderOptions.get('debug')==='1',benchmarkMode=renderOptions.get('benchmark')==='1',diagnosticPanel=document.querySelector('#diagnostics'),frameSamples=[],syncSamples=[],messageTimes=[],gpuPendingQueries=[],gpuFrameTimes=[];let previousFrame=0,lastDiagnosticUpdate=0,raycastCount=0,lastRaycastCount=0,lastResourceScan=0,benchmarkInitialized=false,gpuTimerExtension=null,lastRaycastAt=0;
 if(diagnosticsEnabled)diagnosticPanel.classList.remove('hidden');
 if(renderOptions.has('aa')||renderOptions.has('shadows')||renderOptions.has('shadow')||renderOptions.has('graphics'))console.info(`[graphics] profile=${renderOptions.get('graphics')||'custom'} antialias=${renderOptions.has('aa')?renderOptions.get('aa')==='1':graphicsProfile.antialias} shadows=${renderer.shadowMap.enabled} shadowMap=${shadowMapSize} DPR=${renderer.getPixelRatio()}`);
@@ -48,13 +48,18 @@ function belongsTo(object,group){for(let current=object;current;current=current.
 function box(group,x,y,z,sx,sy,sz,material,cast=true,receive=true,track=true){const architectural=material===mats.wall||material===mats.inner||material===mats.ground||material===mats.grass||material===mats.stone||material===mats.ceiling||material===mats.plate;const uvOffset=n=>((n%4)+4)%4;const ox=architectural?uvOffset(x):0,oy=architectural?uvOffset(y):0,oz=architectural?uvOffset(z):0;const key=`${sx},${sy},${sz},${ox},${oy},${oz}`;let geometry=boxGeometries.get(key);if(!geometry){geometry=meterUV(new THREE.BoxGeometry(sx,sy,sz),ox,oy,oz);boxGeometries.set(key,geometry)}const mesh=new THREE.Mesh(geometry,material);mesh.position.set(x,y,z);mesh.castShadow=cast;mesh.receiveShadow=receive;group.add(mesh);if(track)staticMeshes.get(group)?.push(mesh);return mesh}
 function cylinder(group,x,y,z,r1,r2,h,material,segments=12){const key=`${r1},${r2},${h},${segments}`;let geometry=cylinderGeometries.get(key);if(!geometry){geometry=new THREE.CylinderGeometry(r1,r2,h,segments);cylinderGeometries.set(key,geometry)}const mesh=new THREE.Mesh(geometry,material);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);return mesh}
 function floor(group,x,z,sx,sz,material,y=-.13){return box(group,x,y,z,sx,.25,sz,material,false,true)}
+const layoutResponse=await fetch('/house-layout.json');
+if(!layoutResponse.ok)throw new Error('House layout unavailable');
+const houseLayout=await layoutResponse.json();
+function layoutWalls(group,rects,height){for(const [x1,x2,z1,z2] of rects)box(group,(x1+x2)/2,height/2,(z1+z2)/2,x2-x1,height,z2-z1,mats.inner)}
+function slabWithOpening(group,x1,x2,z1,z2,hole,y,mat){const [a,b,c,d]=hole;for(const [l,r,t,u] of [[x1,a,z1,z2],[b,x2,z1,z2],[a,b,z1,c],[a,b,d,z2]])if(r>l&&u>t)floor(group,(l+r)/2,(t+u)/2,r-l,u-t,mat,y)}
 function buildWorldA(){
   // Shaft through both overlapping ground-floor surfaces, aligned with the stair flight.
   floor(zoneA,11.5,15,23,30,mats.grass);floor(zoneA,35,15,10,30,mats.grass);
-  floor(zoneA,26.5,2.5,7,5,mats.grass);floor(zoneA,26.5,19.5,7,21,mats.grass);
+  floor(zoneA,26.5,2.5,7,5,mats.grass);floor(zoneA,23.5,19.5,1,21,mats.grass);floor(zoneA,29.125,19.5,1.75,21,mats.grass);floor(zoneA,26.125,14.95,4.25,11.9,mats.grass);floor(zoneA,26.125,26.55,4.25,6.9,mats.grass);
   floor(zoneA,26.5,5.45,7,.9,mats.grass);floor(zoneA,26.5,8.55,7,.9,mats.grass);
   floor(zoneA,15.5,15,15,18,mats.ground,-.1);floor(zoneA,31,15,2,18,mats.ground,-.1);
-  floor(zoneA,26.5,16.5,7,15,mats.ground,-.1);
+  floor(zoneA,23.5,16.5,1,15,mats.ground,-.1);floor(zoneA,29.125,16.5,1.75,15,mats.ground,-.1);floor(zoneA,26.125,14.95,4.25,11.9,mats.ground,-.1);floor(zoneA,26.125,23.55,4.25,.9,mats.ground,-.1);
   floor(zoneA,26.5,8.55,7,.9,mats.ground,-.1);
   // Solid perimeter fence and corner posts.
   box(zoneA,20,1.5,0,40,3,.35,mats.wood);box(zoneA,20,1.5,30,40,3,.35,mats.wood);box(zoneA,0,1.5,15,.35,3,30,mats.wood);box(zoneA,40,1.5,15,.35,3,30,mats.wood);
@@ -75,15 +80,16 @@ function buildWorldA(){
   wallX(18,6,9.25,mats.inner);wallX(18,10.75,18.25,mats.inner);wallX(18,19.75,24,mats.inner);
   wallZ(15,8,12.25,mats.inner);wallZ(15,13.75,24.25,mats.inner);wallZ(15,25.75,32,mats.inner);
   // Roof and doorway lintels.
-  box(zoneA,20,3.32,15,24.4,.24,18.4,mats.ceiling);
+  slabWithOpening(zoneA,7.8,32.2,5.8,24.2,[23.5,29.5,20.7,23.3],3.32,mats.ceiling);
+  layoutWalls(zoneA,houseLayout.ground.walls,3.2);
   for(const [x,z,axis] of [[18,10,'x'],[18,19,'x'],[13,15,'z'],[25,15,'z']])box(zoneA,x,2.73,z,axis==='x'?.5:1.5,.98,axis==='x'?1.5:.5,mats.inner);
-  // upper window lintels and sills; replace with boards according to state.
+  // upper window lintels and sills; the interactive window mesh is added dynamically.
   for(const w of [{x:13,z:6,axis:'z'},{x:32,z:10.5,axis:'x'},{x:25,z:24,axis:'z'},{x:8,z:19.5,axis:'x'}]){
     if(w.axis==='z'){box(zoneA,w.x,2.65,w.z,1.55,.95,.55,mats.wall);box(zoneA,w.x,.38,w.z,1.55,.76,.55,mats.wall)}else{box(zoneA,w.x,2.65,w.z,.55,.95,1.55,mats.wall);box(zoneA,w.x,.38,w.z,.55,.76,1.55,mats.wall)}
   }
   // pump room squeaky floor plates, racks, shelves and closets.
   box(zoneA,25,.055,10.5,6,.035,3,mats.plate,false);
-  for(const [x,z] of [[10,22],[30,22]]){box(zoneA,x,1.1,z,1.7,2.2,1.1,mats.wood);box(zoneA,x,2.25,z,1.8,.1,1.2,mats.metal);for(const dx of [-.43,.43]){box(zoneA,x+dx,1.12,z-.565,.81,2.04,.035,mats.board,false,true,false);box(zoneA,x+dx*.32,1.18,z-.61,.07,.23,.065,mats.metal,false,true,false)}}
+  for(const [x,z] of [[10,22],[30.8,17.2]]){box(zoneA,x,1.1,z,1.7,2.2,1.1,mats.wood);box(zoneA,x,2.25,z,1.8,.1,1.2,mats.metal);for(const dx of [-.43,.43]){box(zoneA,x+dx,1.12,z-.565,.81,2.04,.035,mats.board,false,true,false);box(zoneA,x+dx*.32,1.18,z-.61,.07,.23,.065,mats.metal,false,true,false)}}
   for(const [x,z] of [[11,9],[15,12],[21,8],[29,12],[11,19],[15,21],[21,18],[29,20]]){for(const dx of [-.62,.62])for(const dz of [-.36,.36]){const leg=box(zoneA,x+dx,.44,z+dz,.09,.88,.09,mats.metal);leg.userData.raycastIgnore=true}const brace=box(zoneA,x,.21,z,1.27,.065,.08,mats.wood);brace.userData.raycastIgnore=true;const tabletop=box(zoneA,x,.93,z,1.45,.08,.95,mats.wood);tabletop.userData.raycastIgnore=true}
   // Overhead utility fixtures, without changing walkable routes.
   for(const [x,z] of [[9,16],[17,23],[19,16],[31,23]])box(zoneA,x,2.87,z,.55,.10,.4,mats.metal,false,true,false);
@@ -100,14 +106,55 @@ function buildWorldB(){
   box(zoneB,104.45,2.50,8,8.9,.18,16,mats.ceiling);box(zoneB,115.05,2.50,8,1.9,.18,16,mats.ceiling);
   box(zoneB,111.5,2.50,2.95,5.2,.18,5.9,mats.ceiling);box(zoneB,111.5,2.50,12.05,5.2,.18,7.9,mats.ceiling);
   for(const [x,z] of [[104,4],[112,4],[104,12],[112,12]])box(zoneB,x,1.3,z,1,2.6,1,mats.stone);
+  layoutWalls(zoneB,houseLayout.basement.walls,2.6);
   // pentagram inlay, circle and five-point star
   const circle=new THREE.Mesh(new THREE.TorusGeometry(1.48,.045,8,80),mats.goldGlow);circle.rotation.x=Math.PI/2;circle.position.set(108,.03,11);zoneB.add(circle);
   const starPts=[];for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?0.67:1.25;starPts.push(new THREE.Vector3(108+Math.cos(a)*r,.045,11+Math.sin(a)*r))}const starGeom=new THREE.BufferGeometry().setFromPoints([...starPts,starPts[0]]);const star=new THREE.Line(starGeom,new THREE.LineBasicMaterial({color:0xc29a4c}));zoneB.add(star);
   const ritualLight=new THREE.PointLight(0xc49b6c,15,8,2);ritualLight.position.set(108,1.1,11);zoneB.add(ritualLight);
   for(let i=0;i<4;i++){const a=-Math.PI/2+i*Math.PI/2;const x=108+Math.cos(a)*1.22,z=11+Math.sin(a)*1.22;box(zoneB,x,.28,z,.5,.55,.5,mats.stone);cylinder(zoneB,x,.63,z,.22,.18,.16,mats.goldGlow,8)}
 }
+function buildWorldC(){
+  // Upper floor: five rooms around a compact central hall. The stair opening is at x=224..229, z=21..23.
+  floor(zoneC,216.375,15,16.75,18,mats.ground,-.1);
+  floor(zoneC,230.5,15,3,18,mats.ground,-.1);
+  floor(zoneC,226.875,13.45,4.25,14.9,mats.ground,-.1);
+  floor(zoneC,226.875,23.55,4.25,.9,mats.ground,-.1);
+  const wallX=(x,z1,z2,mat=mats.wall)=>box(zoneC,x,1.6,(z1+z2)/2,.5,3.2,z2-z1,mat);
+  const wallZ=(z,x1,x2,mat=mats.wall)=>box(zoneC,(x1+x2)/2,1.6,z,x2-x1,3.2,.5,mat);
+  wallX(208,6,24);wallX(232,6,24);wallZ(6,208,232);wallZ(24,208,232);
+  wallX(220,6,9.25,mats.inner);wallX(220,10.75,18.25,mats.inner);wallX(220,19.75,24,mats.inner);
+  wallZ(15,208,212,mats.inner);wallZ(15,214,220,mats.inner);wallZ(15,220,226,mats.inner);wallZ(15,228,232,mats.inner);
+  wallX(226,15,18.25,mats.inner);wallX(226,19.75,24,mats.inner);
+  slabWithOpening(zoneC,207.8,232.2,5.8,24.2,[223.5,229.5,11.5,14.1],3.32,mats.ceiling);
+  // Master bedroom.
+  box(zoneC,213, .12,10,2.8,.24,3.6,mats.wood);box(zoneC,213,.38,10,2.55,.32,3.35,mats.cloth);
+  box(zoneC,212.25,.61,8.9,.75,.22,.55,mats.cloth);box(zoneC,213.75,.61,8.9,.75,.22,.55,mats.cloth);
+  box(zoneC,210, .55,12.7,1.1,1.1,.65,mats.wood);box(zoneC,216,.55,12.7,1.1,1.1,.65,mats.wood);
+  // Guest bedroom.
+  box(zoneC,213,.12,20,2.6,.24,3.3,mats.wood);box(zoneC,213,.38,20,2.4,.32,3.05,mats.cloth);
+  box(zoneC,216,.75,18.2,.85,1.5,.45,mats.wood);
+  // Children's room.
+  box(zoneC,226,.12,7.8,3.1,.24,2.3,mats.wood);box(zoneC,226,.38,7.8,2.9,.32,2.15,mats.cloth);
+  for(const [x,z] of [[224,10],[230.5,10],[230,8.5]]){const toy=new THREE.Mesh(new THREE.SphereGeometry(.22,8,7),mats.item);toy.position.set(x,.25,z);zoneC.add(toy)}
+  box(zoneC,223,.75,7.5,1.1,1.5,.5,mats.wood);
+  // Bathroom and wardrobe.
+  box(zoneC,221,.35,21.5,1.25,.7,2.8,mats.plate);box(zoneC,221,.72,21.5,1.05,.12,2.55,mats.inner);
+  cylinder(zoneC,221.3,.22,16.3,.34,.34,.42,mats.plate,12);box(zoneC,221.3,.48,16.3,.72,.16,.78,mats.plate);
+  box(zoneC,229,.9,19.5,1.25,1.8,.75,mats.wood);box(zoneC,230.5,.9,22.7,1.25,1.8,.75,mats.wood);
+  // Family photographs and simple ceiling fixtures.
+  for(const [x,z] of [[210,6.3],[230,6.3],[210,23.7],[230,23.7]]){box(zoneC,x,2.05,z,.7,.55,.08,mats.wood);box(zoneC,x,2.05,z-.05,.56,.41,.035,mats.goldGlow)}
+  for(const [x,z] of [[214,11],[227,14],[222,21]]){box(zoneC,x,3.05,z,.5,.1,.35,mats.plate,false,true,false)}
+  const light=new THREE.PointLight(0xc9d2c2,14,12,2);light.position.set(220,2.8,15);zoneC.add(light);
+}
+function buildWorldD(){
+ slabWithOpening(zoneD,308,332,6,24,[324.75,330,11.7,13.9],-.1,mats.wood);
+ layoutWalls(zoneD,houseLayout.attic.walls,2.6);
+ box(zoneD,320,2.72,15,24.4,.24,18.4,mats.ceiling);
+ for(const [x1,x2,z1,z2] of houseLayout.attic.furniture)box(zoneD,(x1+x2)/2,.65,(z1+z2)/2,x2-x1,1.3,z2-z1,mats.wood);
+ const light=new THREE.PointLight(0xbca88e,9,10,2);light.position.set(322,2.2,15);zoneD.add(light);
+}
 await report(76,'Создание здания и двора…');
-buildWorldA();await report(80,'Создание подвала и лестницы…');buildWorldB();zoneB.position.set(-85,-2.6,0);const stairwell=createStairwell(THREE,scene,mats.stone);const stairMeshes=[];stairwell.traverse(o=>{if(o.isMesh)stairMeshes.push(o)});
+buildWorldA();await report(78,'Создание второго этажа…');buildWorldC();zoneC.position.set(-200,3.2,0);buildWorldD();zoneD.position.set(-300,6.4,0);await report(80,'Создание подвала и лестниц…');buildWorldB();zoneB.position.set(-85,-2.6,0);const stairMeshes=[];for(const stairwell of [createStairwell(THREE,scene,mats.stone),createStairwell(THREE,scene,mats.stone,{startX:29,startY:0,endY:3.2,z:22}),createStairwell(THREE,scene,mats.stone,{startX:29,startY:3.2,endY:6.4,z:12.8})])stairwell.traverse(o=>{if(o.isMesh)stairMeshes.push(o)});
 await report(83,'Загрузка модели монстра…');
 const dracoLoader=new DRACOLoader();dracoLoader.setDecoderPath('/vendor/libs/draco/');
 const gltfLoader=new GLTFLoader();gltfLoader.setDRACOLoader(dracoLoader);
@@ -139,7 +186,7 @@ function spatialSound(source,volume=1){
  let blocked=false;
  if(!crossFloor&&distance>1&&distance<32){
   audioDirection.copy(audioPosition).sub(camera.position).normalize();audioRay.set(camera.position,audioDirection);audioRay.far=Math.max(.05,distance-.5);
-  const group=zone==='BASEMENT'?zoneB:zoneA;
+  const group=zoneGroups[zone]||zoneA;
   blocked=audioRay.intersectObjects(staticMeshes.get(group),false).some(hit=>hit.object.visible);
  }
  camera.worldToLocal(audioPosition);
@@ -164,7 +211,7 @@ document.querySelector('#join').addEventListener('click',menuSound);
 document.addEventListener('pointerdown',e=>{if(e.target!==soundButton&&myId&&!soundscape.ready)void enableGameSound()},{capture:true});
 document.addEventListener('keydown',e=>{if(e.target!==soundButton&&myId&&!soundscape.ready)void enableGameSound()},{capture:true});
 function makeItem(type){const g=new THREE.Group();const mat=new THREE.MeshStandardMaterial({color:itemColors[type]||0xc5aa70,emissive:itemColors[type]||0xc5aa70,emissiveIntensity:.17,metalness:type==='mirror'?.75:.1,roughness:.35});if(type==='mirror'){const frame=new THREE.Mesh(new THREE.TorusGeometry(.22,.045,7,20),mats.goldGlow);g.add(frame);const glass=new THREE.Mesh(new THREE.CircleGeometry(.19,20),mat);glass.position.z=.01;g.add(glass)}else if(type==='candle'){cylinder(g,0,.15,0,.09,.12,.3,mat,9);const flame=new THREE.Mesh(new THREE.ConeGeometry(.055,.18,7),new THREE.MeshBasicMaterial({color:0xffbd5b}));flame.position.y=.39;g.add(flame)}else if(type==='book'){box(g,0,.1,0,.3,.22,.23,mat,true,true,false);box(g,0,.1,-.12,.32,.24,.035,mats.goldGlow,true,true,false)}else{const head=new THREE.Mesh(new THREE.SphereGeometry(.11,9,8),mat);head.position.y=.26;g.add(head);cylinder(g,0,.08,0,.14,.08,.28,mat,8)}g.userData.type=type;dynamic.add(g);return g}
-function updateWindowBoards(s){for(const w of s.windows){let g=windowBoards.get(w.id);if(!g){g=new THREE.Group();g.userData.aimTarget=true;dynamic.add(g);windowBoards.set(w.id,g);const meta={north:[13,6,'z'],east:[32,10.5,'x'],south:[25,24,'z'],west:[8,19.5,'x']}[w.id],horizontal=meta[2]==='z',target=new THREE.Mesh(new THREE.BoxGeometry(horizontal?1.45:.16,1.35,horizontal?.16:1.45),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));target.position.set(meta[0],1.45,meta[1]);target.userData.raycastIgnore=true;g.add(target);for(let i=0;i<2;i++){const board=new THREE.Mesh(new THREE.BoxGeometry(horizontal?1.45:.13,.13,horizontal?.13:1.45),mats.board);board.position.set(meta[0],.95+i*.45,meta[1]);board.castShadow=true;board.visible=false;g.add(board)}}g.visible=(w.x>90)===(gameState?.players.find(p=>p.id===myId)?.location==='BASEMENT');g.position.x=w.x>90?-85:0;if(g.children[1].visible!==(w.hp>0)){g.children[1].visible=w.hp>0;nextShadowRefresh=0}if(g.children[2].visible!==(w.hp>1)){g.children[2].visible=w.hp>1;nextShadowRefresh=0}}}
+function updateWindowBoards(s){for(const w of s.windows){let g=windowBoards.get(w.id);if(!g){g=new THREE.Group();g.userData.aimTarget=true;dynamic.add(g);windowBoards.set(w.id,g);const meta={north:[13,6,'z'],east:[32,10.5,'x'],south:[25,24,'z'],west:[8,19.5,'x']}[w.id],horizontal=meta[2]==='z',target=new THREE.Mesh(new THREE.BoxGeometry(horizontal?1.45:.16,1.35,horizontal?.16:1.45),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));target.position.set(meta[0],1.45,meta[1]);target.userData.raycastIgnore=true;g.add(target);for(let i=0;i<2;i++){const board=new THREE.Mesh(new THREE.BoxGeometry(horizontal?1.45:.13,.13,horizontal?.13:1.45),mats.board);board.position.set(meta[0],.95+i*.45,meta[1]);board.castShadow=true;board.visible=false;g.add(board)}}const local=gameState?.players.find(p=>p.id===myId);g.visible=floorOf(w)===(local?floorOf(local):'GROUND');g.position.x=w.x>90?-85:0;if(g.children[1].visible!==(w.hp>0)){g.children[1].visible=w.hp>0;nextShadowRefresh=0}if(g.children[2].visible!==(w.hp>1)){g.children[2].visible=w.hp>1;nextShadowRefresh=0}}}
 const rescueStations=[[102,14],[114,14]],rescueModels=[];
 for(const [x,z] of rescueStations){
  const group=new THREE.Group();group.position.set(x,0,z);zoneB.add(group);
@@ -173,16 +220,16 @@ for(const [x,z] of rescueStations){
  for(let i=0;i<8;i++){const a=i*Math.PI/4;const bar=cylinder(group,Math.cos(a)*.50,1.03,Math.sin(a)*.50,.019,.019,1.82,cocoonWireMaterial,5);bar.rotation.z=Math.cos(a)*.10;bar.rotation.x=-Math.sin(a)*.10}
  rescueModels.push(group);
 }
-const raycaster=new THREE.Raycaster();let targetInfo='',lastAimAt=0,cachedAim=null,cachedAimRoom=null,cachedAimPosition='',cachedAimYaw=NaN,cachedAimPitch=NaN,cachedAimScene='';function getAimTarget(){if(!gameState)return null;const local=gameState.players.find(p=>p.id===myId);if(!local||local.state!=='FREE'||local.location==='STAIRS')return null;const now=performance.now(),activeZone=local.x>90?zoneB:zoneA,positionKey=`${local.x.toFixed(2)},${local.z.toFixed(2)}`,sceneKey=local.x>90?'basement':'surface';if(now-lastAimAt<100&&cachedAimRoom===gameState.room&&cachedAimPosition===positionKey&&cachedAimYaw===yaw&&cachedAimPitch===pitch&&cachedAimScene===sceneKey)return cachedAim;lastAimAt=now;cachedAimRoom=gameState.room;cachedAimPosition=positionKey;cachedAimYaw=yaw;cachedAimPitch=pitch;cachedAimScene=sceneKey;raycastCount++;camera.updateMatrixWorld(true);raycaster.far=2;raycaster.setFromCamera(aimCenter,camera);const candidates=[];for(const [id,o] of items3d)if(o.visible)candidates.push({obj:o,kind:'item',id});for(const [id,o] of windowBoards)if(o.visible)candidates.push({obj:o,kind:'window',id});raycastHits.length=0;for(const mesh of staticMeshes.get(activeZone))if(mesh.visible)raycastHits.push(mesh);for(const candidate of candidates)raycastHits.push(candidate.obj);const hits=raycaster.intersectObjects(raycastHits,true);for(const hit of hits){let object=hit.object,ignore=false;while(object){if(object.userData?.raycastIgnore){ignore=true;break}object=object.parent}if(ignore)continue;object=hit.object;let found=null;while(object&&!found){found=candidates.find(q=>q.obj===object);object=object.parent}if(found){cachedAim=hit.distance<=2?found:null;return cachedAim}cachedAim=null;return null}cachedAim=null;return cachedAim}
+const raycaster=new THREE.Raycaster();let targetInfo='',lastAimAt=0,cachedAim=null,cachedAimRoom=null,cachedAimPosition='',cachedAimYaw=NaN,cachedAimPitch=NaN,cachedAimScene='';function getAimTarget(){if(!gameState)return null;const local=gameState.players.find(p=>p.id===myId);if(!local||local.state!=='FREE'||local.location==='STAIRS')return null;const now=performance.now(),activeZone=zoneGroups[floorOf(local)]||zoneA,positionKey=`${local.x.toFixed(2)},${local.z.toFixed(2)}`,sceneKey=floorOf(local);if(now-lastAimAt<100&&cachedAimRoom===gameState.room&&cachedAimPosition===positionKey&&cachedAimYaw===yaw&&cachedAimPitch===pitch&&cachedAimScene===sceneKey)return cachedAim;lastAimAt=now;cachedAimRoom=gameState.room;cachedAimPosition=positionKey;cachedAimYaw=yaw;cachedAimPitch=pitch;cachedAimScene=sceneKey;raycastCount++;camera.updateMatrixWorld(true);raycaster.far=2;raycaster.setFromCamera(aimCenter,camera);const candidates=[];for(const [id,o] of items3d)if(o.visible)candidates.push({obj:o,kind:'item',id});for(const [id,o] of windowBoards)if(o.visible)candidates.push({obj:o,kind:'window',id});raycastHits.length=0;for(const mesh of staticMeshes.get(activeZone))if(mesh.visible)raycastHits.push(mesh);for(const candidate of candidates)raycastHits.push(candidate.obj);const hits=raycaster.intersectObjects(raycastHits,true);for(const hit of hits){let object=hit.object,ignore=false;while(object){if(object.userData?.raycastIgnore){ignore=true;break}object=object.parent}if(ignore)continue;object=hit.object;let found=null;while(object&&!found){found=candidates.find(q=>q.obj===object);object=object.parent}if(found){cachedAim=hit.distance<=2?found:null;return cachedAim}cachedAim=null;return null}cachedAim=null;return cachedAim}
 let repairCacheState=null,repairCache=null;function nearestRepairWindow(){if(gameState===repairCacheState)return repairCache;repairCacheState=gameState;const player=gameState?.players.find(p=>p.id===myId);if(!player||player.role!=='engineer')return repairCache=null;return repairCache=gameState.windows.filter(w=>w.hp<2&&Math.hypot(player.x-w.x,player.z-w.z)<=1.5).sort((a,b)=>Math.hypot(player.x-a.x,player.z-a.z)-Math.hypot(player.x-b.x,player.z-b.z))[0]||null}
 const worldPose=e=>({...e,...visualPosition(e)});
-const floorOf=e=>e.location||(e.x>90?'BASEMENT':'GROUND');
+const floorOf=e=>e.location||(e.x>=300&&e.x<400?'ATTIC':e.x>=200&&e.x<300?'UPPER':e.x>=100&&e.x<200?'BASEMENT':'GROUND');
 let monsterShouldBeVisible=false,localLife=null,eyeHeight=1.62;
 function syncState(s){
  if(benchmarkMode&&benchmarkInitialized)return;
  const syncStart=diagnosticsEnabled?performance.now():0,receivedAt=performance.now();gameState=s;
  const local=s.players.find(p=>p.id===myId);if(!local)return;
- const zone=floorOf(local),basement=zone==='BASEMENT',onStairs=zone==='STAIRS';
+ const zone=floorOf(local),basement=zone==='BASEMENT',upper=zone==='UPPER',onStairs=zone==='STAIRS';
  const renderPose=worldPose(local),previous=localSnapshots.samples[localSnapshots.samples.length-1];
  if(!previous||Math.hypot(previous.x-renderPose.x,previous.y-renderPose.y,previous.z-renderPose.z)>3)localSnapPending=true;
  localSnapshots.push(renderPose,receivedAt,local.state);
@@ -190,9 +237,9 @@ function syncState(s){
  if(localLife!==local.state){if(local.state!=='FREE'){keyboard.clear();keys={};leftMouse=false;touchBindings?.clear()}localLife=local.state}
  if(mobile){document.querySelector('#touch-controls').classList.toggle('inactive',local.state!=='FREE'||['VICTORY','DEFEAT'].includes(s.status));setText('#touch-tool',local.role==='engineer'?'РЕМОНТ':'ДИКТОФОН')}
  if(activeEnvironment!==zone){
-  activeEnvironment=zone;scene.fog.density=basement?.027:.020;
-  scene.background.set(basement?0x101416:0x170d21);hemi.intensity=basement?.61:.85;
-  indoorLight.position.set(basement?23:25,basement?-.65:2.7,basement?11:10);nextShadowRefresh=0;
+  activeEnvironment=zone;scene.fog.density=basement?.027:upper?.018:.020;
+  scene.background.set(basement?0x101416:upper?0x1a1718:0x170d21);hemi.intensity=basement?.61:upper?.72:.85;
+  indoorLight.position.set(basement?23:25,basement?-.65:zone==='ATTIC'?8.5:upper?5.9:2.7,basement?11:upper?15:10);nextShadowRefresh=0;
  }
  const visible=e=>onStairs||floorOf(e)==='STAIRS'||floorOf(e)===zone;
  for(const p of s.players){
@@ -208,9 +255,9 @@ function syncState(s){
  for(const [id,g] of items3d){g.visible=groundItems.has(id);if(!g.visible)itemSnapshots.delete(id)}
  for(const it of s.items){
   let g=items3d.get(it.type);if(!g){g=makeItem(it.type);items3d.set(it.type,g)}
-  const itemBasement=it.x>90;g.visible=onStairs||itemBasement===basement;
+  const itemZone=floorOf(it);g.visible=onStairs||itemZone===zone;
   let track=itemSnapshots.get(it.type);if(!track){track=new SnapshotBuffer();itemSnapshots.set(it.type,track)}
-  track.push({...it,x:it.x-(itemBasement?85:0),y:(it.y??.14)+(itemBasement?-2.6:0)},receivedAt,itemBasement?'BASEMENT':'GROUND');
+  track.push({...it,...visualPosition(it)},receivedAt,itemZone);
  }
  updateWindowBoards(s);renderHud();if(diagnosticsEnabled)syncSamples.push(performance.now()-syncStart);
 }
@@ -298,10 +345,11 @@ function sendInput(){if(benchmarkMode||!socket||socket.readyState!==1||['VICTORY
 let previousRenderTime=performance.now();
 const cameraRay=new THREE.Raycaster(),carryOrigin=new THREE.Vector3(),carryDirection=new THREE.Vector3(),carryBest=new THREE.Vector3();
 const cameraTarget=new THREE.Vector3(),lightDirection=new THREE.Vector3(),socketPosition=new THREE.Vector3();
-function carriedCamera(monster,zone){
+function carriedCamera(monster,local){
+ const zone=floorOf(local);
  carryOrigin.set(monster.x,monster.y+1.46,monster.z);
- const blockers=[...(zone==='BASEMENT'?staticMeshes.get(zoneB):staticMeshes.get(zoneA)),...stairMeshes];
- if(zone==='STAIRS')blockers.push(...staticMeshes.get(zoneB));
+ const blockers=[...(zoneGroups[zone]?staticMeshes.get(zoneGroups[zone]):[]),...stairMeshes];
+ if(zone==='STAIRS'){for(const floor of [local.stairsFrom,local.stairsTo])if(zoneGroups[floor])blockers.push(...staticMeshes.get(zoneGroups[floor]))}
  let best=-1;
  for(const angle of [0,Math.PI/2,-Math.PI/2,Math.PI]){
   const a=monster.yaw+angle;carryDirection.set(Math.sin(a),.08,Math.cos(a)).normalize();
@@ -325,7 +373,7 @@ function updateVisuals(now,dt){
  }
  const height=local.state==='COCOONED'?.95:(mobile?touchInput.snapshot(now).crouch:keys.crouch)?.9:1.62;
  eyeHeight+=(height-eyeHeight)*(1-Math.exp(-15*dt));
- if(local.state==='CARRIED')carriedCamera(monster,floorOf(local));
+ if(local.state==='CARRIED')carriedCamera(monster,local);
  else cameraTarget.set(localPose.x,localPose.y+eyeHeight,localPose.z);
  camera.position.copy(cameraTarget);localSnapPending=false;
  camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld(true);
@@ -375,18 +423,17 @@ const cullState=new Map();
 scene.traverse(o=>{if(o.isMesh){cullState.set(o,o.frustumCulled);o.frustumCulled=false}});
 try{
  camera.aspect=1;camera.updateProjectionMatrix();renderer.setRenderTarget(warmTarget);
- for(const basement of [false,true]){
-  zoneA.visible=!basement;zoneB.visible=basement;otherworldSky.visible=!basement;
-  camera.position.set(basement?23:15,basement?-.98:1.62,basement?11:13);
+ for(const level of ['GROUND','UPPER','ATTIC','BASEMENT']){
+  zoneA.visible=level==='GROUND';zoneB.visible=level==='BASEMENT';zoneC.visible=level==='UPPER';zoneD.visible=level==='ATTIC';otherworldSky.visible=level!=='BASEMENT';
+  camera.position.set(level==='BASEMENT'?23:level==='UPPER'?20:15,level==='BASEMENT'?-.98:level==='ATTIC'?8.02:level==='UPPER'?4.82:1.62,level==='BASEMENT'?11:level==='UPPER'?15:13);
   camera.rotation.set(0,0,0,'YXZ');otherworldSky.position.copy(camera.position);
   camera.updateMatrixWorld(true);
   if(renderer.compileAsync)await renderer.compileAsync(scene,camera);
   else renderer.compile(scene,camera);
   renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);
-  // Also warm the actual screen-output shader variants while the canvas is hidden.
   renderer.setRenderTarget(null);renderer.render(scene,camera);renderer.setRenderTarget(warmTarget);
   if(shaderError)throw shaderError;
-  await report(basement?98:95,basement?'Подвал готов':'Здание и двор готовы');
+  await report(level==='BASEMENT'?98:level==='ATTIC'?97.5:level==='UPPER'?97:95,level==='BASEMENT'?'Подвал готов':level==='ATTIC'?'Чердак готов':level==='UPPER'?'Второй этаж готов':'Здание и двор готовы');
  }
 }finally{
  renderer.debug.onShaderError=previousShaderError;
@@ -394,7 +441,7 @@ try{
  renderer.setRenderTarget(previousTarget);warmTarget.dispose();
  camera.position.copy(savedPosition);camera.rotation.copy(savedRotation);camera.aspect=savedAspect;camera.updateProjectionMatrix();
  // Keep both floors rendered: the basement must be visible through the stairwell opening.
- zoneA.visible=true;zoneB.visible=true;otherworldSky.visible=true;
+ zoneA.visible=true;zoneB.visible=true;zoneC.visible=true;zoneD.visible=true;otherworldSky.visible=true;
  for(const model of players3d.values())model.visible=false;
  for(const model of items3d.values())model.visible=false;
  monsterMesh.visible=false;nextShadowRefresh=0;
